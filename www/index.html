@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>미사 성가 안내</title>
+<meta name="claude:search" content="성당 미사 중 TV에 띄우는 성가 안내 화면입니다. 첫 화면에 입당·봉헌·영성체·파견 성가 번호와 제목을 모아 보여 주고, 화면을 누르면 순서별 화면이 한 장씩 넘어갑니다. 성가가 없는 날에는 입당송과 영성체송 본문을 띄우며, 첫 화면의 줄을 길게 누르면 그날의 성가 번호를 고칠 수 있습니다. 어두운 바탕에 큰 글씨의 전례 안내판 형태입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#16130f;--ink:#f4ede0;--dim:#a99f8f;--line:#3a332a;--acc:#b99be0}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.serif{font-family:"Noto Serif KR",serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#deck{position:fixed;inset:0;display:flex;transition:transform .35s ease}
+.pg{flex:0 0 100vw;height:100vh;padding:5vh 6vw 8vh;display:flex;flex-direction:column}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:2vw;border-bottom:2px solid var(--acc);padding-bottom:2vh}
+.date{font-size:clamp(18px,2.6vw,40px);font-weight:700}
+.day{font-size:clamp(16px,2.1vw,32px);color:var(--dim);text-align:right}
+.day b{color:var(--acc);font-weight:500}
+.rows{flex:1;min-height:0;display:grid;grid-template-rows:repeat(4,1fr);margin-top:2vh}
+.row{display:grid;grid-template-columns:16vw 1fr;align-items:center;border-bottom:1px solid var(--line);gap:2vw;padding-block:.6vh}
+.lns{display:grid;gap:.4vh}
+.ln{display:grid;grid-template-columns:15vw 1fr;gap:2vw;align-items:center}
+.ln .num{font-size:min(5vw,calc(var(--lh)*.72));line-height:1.1}
+.ln .ttl{font-size:min(3.4vw,calc(var(--lh)*.5))}
+.ln .ttl.read{font-size:min(2.6vw,calc(var(--lh)*.42))}
+.row .lab{font-size:min(2.8vw,calc(var(--lh)*.5))}
+.multi{display:grid;gap:4vh;width:min(84vw,1500px)}
+.mrow{display:grid;grid-template-columns:auto 1fr;gap:4vw;align-items:baseline;text-align:left;border-bottom:1px solid var(--line);padding-bottom:2vh}
+.mrow:last-child{border:0}
+.mnum{font-weight:700;color:var(--acc);font-variant-numeric:tabular-nums;font-size:clamp(48px,9vw,150px);line-height:1}
+.mnum small{font-size:.4em;color:var(--dim);margin-left:.1em}
+.mttl{font-weight:700;font-size:clamp(26px,4.6vw,76px)}
+.m3 .mnum{font-size:clamp(40px,7vw,116px)}.m3 .mttl{font-size:clamp(22px,3.8vw,62px)}.m3{gap:2.5vh}
+.row:last-child{border:0}
+.lab{font-size:clamp(18px,2.8vw,44px);color:var(--dim);font-weight:500}
+.num{font-size:clamp(28px,5vw,80px);font-weight:700;color:var(--acc);font-variant-numeric:tabular-nums}
+.num small{font-size:.45em;color:var(--dim);margin-left:.2em}
+.ttl{font-size:clamp(20px,3.4vw,54px);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ttl.read{font-weight:500;color:var(--dim);font-size:clamp(16px,2.6vw,40px)}
+.one{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:3vh}
+.one .lab{font-size:clamp(22px,3.6vw,56px);color:var(--acc)}
+.big{font-size:clamp(60px,15vw,240px);font-weight:700;line-height:1}
+.big small{font-size:.35em;margin-left:.1em;color:var(--dim)}
+.one .ttl{font-size:clamp(28px,5.5vw,88px);white-space:normal}
+.ref{font-size:clamp(16px,2.2vw,34px);color:var(--dim)}
+.verse{font-size:clamp(24px,4vw,64px);line-height:1.6;max-width:80vw;font-weight:500}
+#dots{position:fixed;left:0;right:0;bottom:2.5vh;display:flex;justify-content:center;gap:12px;pointer-events:none}
+#dots i{width:10px;height:10px;border-radius:50%;background:var(--line)}
+#dots i.on{background:var(--acc)}
+#tag{position:fixed;right:1.5vw;bottom:1.5vh;font-size:12px;color:var(--dim);opacity:.7;pointer-events:none}
+.pg.blk{background:#000}
+body.blk #dots,body.blk #tag{display:none}
+#empty{position:fixed;inset:0;display:none;place-items:center;text-align:center;font-size:clamp(20px,3vw,44px);padding:6vw}
+</style>
+<style>
+.row{position:relative}
+.row.hold{background:color-mix(in srgb,var(--acc) 14%,transparent)}
+#ed{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.6);z-index:10;user-select:text;-webkit-user-select:text}
+#ed.on{display:grid}
+.card{width:min(860px,92vw);max-height:92vh;overflow:auto;background:#241f19;border:1px solid var(--line);border-radius:14px;padding:22px 26px;display:grid;gap:16px}
+.card h2{margin:0;font-size:26px}
+.seg{display:flex;gap:8px}
+.seg button{flex:1}
+.pick{display:grid;gap:10px}.pick button{text-align:left}.pick button.on{background:var(--acc);color:#16130f;border-color:var(--acc);font-weight:700}
+.top{position:relative}.top.hold{background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.seg button.on{background:var(--acc);color:#16130f;border-color:var(--acc)}
+.card button{min-height:52px;padding:0 18px;font:500 20px "Noto Sans KR",sans-serif;color:var(--ink);background:#2f2922;border:1px solid var(--line);border-radius:10px}
+.card button:focus-visible,.card input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.sl{display:grid;grid-template-columns:130px 1fr 64px;gap:10px;align-items:center}
+.card input{min-height:56px;font:500 24px "Noto Sans KR",sans-serif;color:var(--ink);background:#16130f;border:1px solid var(--line);border-radius:10px;padding:0 14px;width:100%}
+.card input.no{text-align:center;font-weight:700;color:var(--acc)}
+.antbox{background:#16130f;border-radius:10px;padding:14px 16px;font-size:19px;color:var(--dim);line-height:1.6}
+.bar{display:flex;gap:10px;flex-wrap:wrap}
+.bar .sp{flex:1}
+.bar .save{background:var(--acc);color:#16130f;border-color:var(--acc);font-weight:700;min-width:130px}
+.note{font-size:15px;color:var(--dim)}
+</style>
+<div id="deck"></div>
+<div id="dots"></div>
+<div id="tag"></div>
+<div id="empty"></div>
+<div id="ed"><div class="card" id="card"></div></div>
+
+<script>
+{
+/* ── 데이터 불러오기 ─────────────────────────────────────
+   안드로이드 앱 안에서는 굿뉴스 매일미사 페이지를 직접 읽어 오늘부터 14일치를 탭에 저장해 둠
+   (인터넷이 끊겨도 저장된 자료로 표시). 브라우저 미리보기에서는 굿뉴스를 읽을 수 없어 SNAP 사용. */
+/* 굿뉴스 매일미사 페이지(HTML 문자열) → 앱 데이터
+   반환: { day, color, songs:{entrance,offertory,communion,dismissal:[{no,title}]},
+           ant:{entrance:{ref,text}, communion:{ref,text}} } */
+function parseGoodnews(html, k){
+  const x = new DOMParser().parseFromString(html, "text/html");
+  const head = (x.querySelector("p.m_t_today01")?.textContent || "").replace(/\s+/g," ").trim();
+  const m = head.match(/^\[\s*\((.+?)\)\s*(.+?)\s*\]$/);
+  const color = m ? m[1] : "";
+  const day = m ? m[2] : head.replace(/^\[|\]$/g,"").trim();
+
+  const MAP = {"입당":"entrance","예물준비":"offertory","봉헌":"offertory","영성체":"communion","파견":"dismissal"};
+  const songs = {entrance:[],offertory:[],communion:[],dismissal:[]};
+  const cur = [null,null];                       // 표의 왼쪽 칸 묶음 / 오른쪽 칸 묶음
+  for (const tr of x.querySelectorAll("table.rcmd tr")){
+    const c = [...tr.children];
+    for (const h of [0,1]){
+      const th = c[h*3], no = c[h*3+1], tt = c[h*3+2];
+      if (!th) continue;
+      const label = th.textContent.replace(/\s|성가/g,"");
+      if (label) cur[h] = MAP[label] || null;     // 빈 칸이면 위 줄의 구분을 이어받음
+      const num = (no?.textContent || "").replace(/\D/g,"");
+      if (num && cur[h]) songs[cur[h]].push({ no:num, title:(tt?.textContent||"").replace(/\s+/g," ").trim() });
+    }
+  }
+
+  const ant = {};
+  for (const h3 of x.querySelectorAll("h3.bd_tit")){
+    const k = h3.textContent.trim();
+    const id = k === "입당송" ? "entrance" : k === "영성체송" ? "communion" : null;
+    if (!id || ant[id]) continue;
+    const box = h3.nextElementSibling;
+    const span = box?.querySelector("span") || box;
+    if (!span) continue;
+    const lines = span.innerHTML.split(/<br\s*\/?>/i)
+      .map(s => new DOMParser().parseFromString(s,"text/html").body.textContent.replace(/\s+/g," ").trim())
+      .filter(Boolean);
+    const alt = lines.indexOf("<또는>");                    // 선택 본문이 있으면 첫째 것만
+    const first = (alt >= 0 ? lines.slice(0,alt) : lines).filter(l => !/^<[^>]*>$/.test(l)); // <대영광송> 같은 지시문 제거
+    lines.length = 0; lines.push(...first);
+    let ref = "";
+    if (lines.length > 1 && lines[0].length < 40 && /\d|참조/.test(lines[0])) ref = lines.shift();
+    ant[id] = { ref, text: lines.join(" ").replace(/<[^>]*>/g,"").replace(/\s+/g," ").trim() };
+  }
+  /* 같은 날 미사가 여러 대이면(성탄 등) 날짜 목록에 미사별 링크가 있음. 한국어 미사만: "(백)…" 형태 */
+  const masses = [...x.querySelectorAll("ul.eday a")]
+    .filter(a => (a.getAttribute("href")||"").includes("gomonth="+k))
+    .map(a => ({ id:((a.getAttribute("href")||"").match(/missaid=(\d+)/)||[])[1], label:a.textContent.replace(/\s+/g," ").trim() }))
+    .filter(m => m.id && /^\([^)]{1,3}\)/.test(m.label))
+    .map(m => ({ id:m.id, label:m.label.replace(/^\([^)]{1,3}\)\s*/,"") }));
+  return { day, color, songs, ant, masses };
+}
+
+/* 미리보기용: 굿뉴스 페이지에서 위 파서로 읽은 결과 (성가 번호·제목·출처는 실제 값, 입당송·영성체송 본문은 앱에서 자동 표시) */
+const PREVIEW_TEXT = "앱에서는 이 자리에 굿뉴스 매일미사의 본문이 그대로 표시됩니다.";
+const E = {entrance:[],offertory:[],communion:[],dismissal:[]};
+const XMAS = { entrance:[{no:"102",title:"어서 가 경배하세"}], offertory:[{no:"107",title:"천사의 찬송"},{no:"112",title:"구유에 누워계시니"}],
+               communion:[{no:"106",title:"찬바람 스치는 마구간"},{no:"105",title:"사랑의 아기 예수"},{no:"103",title:"오늘 아기 예수"}], dismissal:[{no:"101",title:"글로리아 높으신 이의 탄생"}] };
+const pv = (eref,cref) => ({ entrance:{ref:eref,text:PREVIEW_TEXT}, communion:{ref:cref,text:PREVIEW_TEXT} });
+const SNAP = {
+  "2026-12-14": { masses:[{ day:"십자가의 성 요한 사제 학자 기념일", color:"백",
+    songs:{ entrance:[{no:"95",title:"별들을 지어내신 주"}], offertory:[{no:"239",title:"거룩한 어머니"}],
+            communion:[{no:"165",title:"주의 잔치"},{no:"158",title:"구세주예수 그리스도"}], dismissal:[{no:"93",title:"임하소서 임마누엘"}] },
+    ant:pv("갈라 6,14 참조","마태 16,24 참조") }] },
+  "2026-12-15": { masses:[{ day:"대림 제3주간 화요일", color:"자",
+    songs:{ entrance:[{no:"96",title:"하느님 약속하신 분"}], offertory:[{no:"218",title:"주여 당신 종이 여기"}],
+            communion:[{no:"166",title:"생명의 양식"},{no:"159",title:"세상의 참된 행복"}], dismissal:[{no:"89",title:"주 하느님 자비로이"}] },
+    ant:pv("즈카 14,5.7 참조","2티모 4,8 참조") }] },
+  "2026-12-20": { masses:[{ day:"대림 제4주일", color:"자",
+    songs:{ entrance:[{no:"88",title:"임하소서 구세주여"}], offertory:[{no:"241",title:"바다의 별이신 성모"},{no:"211",title:"주여 나의 몸과 맘"}],
+            communion:[{no:"171",title:"오 거룩한 생명의 샘"},{no:"166",title:"생명의 양식"},{no:"187",title:"천사의 양식"}], dismissal:[{no:"97",title:"구원의 메시아"}] },
+    ant:pv("이사 45,8","이사 7,14 참조") }] },
+  "2026-12-24": { masses:[
+    { day:"12월 24일", color:"자", songs:E, ant:pv("갈라 4,4 참조","루카 1,68") },
+    { day:"주님 성탄 대축일 - 전야 미사", color:"백", songs:E, ant:pv("","") } ] },
+  "2026-12-25": { masses:[
+    { day:"주님 성탄 대축일 - 밤 미사", color:"백", songs:XMAS, ant:pv("시편 2,7","요한 1,14") },
+    { day:"주님 성탄 대축일 - 새벽 미사", color:"백", songs:E, ant:pv("","") },
+    { day:"주님 성탄 대축일 - 낮 미사", color:"백", songs:XMAS, ant:pv("","") } ] }
+};
+
+const GN = "https://maria.catholic.or.kr";
+const CK = "gn:";
+const isApp = () => !!window.Capacitor?.Plugins?.CapacitorHttp;
+function getCached(k){ try { return JSON.parse(localStorage.getItem(CK+k)); } catch(_) { return null; } }
+function putCached(k,v){ try { localStorage.setItem(CK+k, JSON.stringify(v)); } catch(_){} }
+async function getHtml(url){
+  if (isApp()){ const r = await window.Capacitor.Plugins.CapacitorHttp.get({url, responseType:"text"}); return r.data; }
+  const r = await fetch(url); return await r.text();
+}
+const missaUrl = (k,id) => `${GN}/mi_pr/missa/missa.asp?menu=missa${id?`&missaid=${id}`:""}&gomonth=${k}&missatype=DA`;
+const strip = p => ({ id:p.id, day:p.day, color:p.color, songs:p.songs, ant:p.ant });
+async function fetchDay(k){
+  const p0 = parseGoodnews(await getHtml(missaUrl(k)), k);
+  if (!p0.day) throw new Error("빈 페이지");
+  let masses = [strip(p0)];
+  if (p0.masses.length > 1){
+    masses = [];
+    for (const m of p0.masses){
+      const p = m.label === p0.day ? p0 : parseGoodnews(await getHtml(missaUrl(k, m.id)), k);
+      masses.push(strip({...p, id:m.id}));
+    }
+  }
+  const rec = { fetched:Date.now(), masses };
+  putCached(k, rec); return rec;
+}
+
+/* 추천 성가가 없는 순서: 입당·영성체는 입당송·영성체송 낭독으로, 봉헌·파견은 빈칸(—) */
+function normalize(p){
+  const s = {...p.songs};
+  for (const id of ["entrance","communion"]) if (!s[id]?.length && p.ant?.[id]) s[id] = null;
+  return { day:p.day, color:p.color, ant:p.ant||{}, songs:s };
+}
+
+/* 성가 번호 → 제목: 받아 둔 날들의 추천 성가에서 찾고, 없으면(앱에서) 굿뉴스 성가 페이지에서 조회 */
+const HY = "hymn-title:";
+function knownTitle(no){
+  try { const t = localStorage.getItem(HY+no); if (t) return t; } catch(_){}
+  for (const d of Object.values(SNAP)) for (const m of d.masses) for (const L of Object.values(m.songs)) for (const x of L) if (x.no === no) return x.title;
+  return "";
+}
+async function lookupTitle(no){
+  let t = knownTitle(no); if (t || !isApp()) return t;
+  try {
+    const html = await getHtml(`${GN}/sungga/search/sungga_view.asp?ctxtIndex=${no}`);
+    const m = new DOMParser().parseFromString(html,"text/html").body.textContent.match(new RegExp(`(?:^|\\D)${no}번 성가 - ([^\\n]+)`));
+    t = m ? m[1].trim() : "";
+    if (t) try { localStorage.setItem(HY+no, t); } catch(_){}
+  } catch(_){}
+  return t;
+}
+function rememberTitles(rec){ try { for (const m of rec.masses) for (const L of Object.values(m.songs)) for (const x of L||[]) localStorage.setItem(HY+x.no, x.title); } catch(_){} }
+
+const COLORS = {"자":"#b99be0","녹":"#7fc29b","백":"#e8d7a8","홍":"#e57a6e","장미":"#e7a3bd"};
+const ORDER = [["entrance","입당","입당송"],["offertory","봉헌",null],["communion","영성체","영성체송"],["dismissal","파견",null]];
+const WD = ["일","월","화","수","목","금","토"];
+const MAXS = 3;
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad = n => String(n).padStart(2,"0");
+const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+
+function pickDate(){
+  const m = location.hash.match(/^#d(\d{4})(\d{2})(\d{2})$/);
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : keyOf(new Date());
+}
+
+/* ── 해설자 수정값: 날짜별로 탭에 저장 → 다음 날에는 자동으로 기본값 ── */
+const OV = "hymn-override:";
+function loadOv(k){ try { return JSON.parse(localStorage.getItem(OV+k)) || {}; } catch(_) { return {}; } }
+function saveOv(k,o){
+  try {
+    if (Object.keys(o).length) localStorage.setItem(OV+k, JSON.stringify(o)); else localStorage.removeItem(OV+k);
+    for (let i=localStorage.length-1;i>=0;i--){ const n=localStorage.key(i); if (n.startsWith(OV) && n < OV+k) localStorage.removeItem(n); }
+  } catch(_){}
+}
+
+let K, M, over = {};
+const OK = () => `${K}#${SI}`;   // 수정값은 날짜+미사별로 저장
+const slot = id => (id in over) ? over[id] : M.songs[id];   // 실제로 보여 줄 값
+
+function headHTML(){
+  const [y,mo,da] = K.split("-").map(Number);
+  const w = WD[new Date(y,mo-1,da).getDay()];
+  return `<div class="top"><div class="date">${y}년 ${mo}월 ${da}일 ${w}요일</div>
+    <div class="day">${esc(M.day)}${M.feast?`<br><b>${esc(M.feast)}</b>`:""}</div></div>`;
+}
+
+function summary(){
+  const rows = ORDER.map(([id,song,read]) => {
+    const L = slot(id);
+    if (L === null)
+      return `<div class="row" data-id="${id}"><div class="lab">${read}</div><div class="lns n1"><div class="ln"><div class="num">—</div><div class="ttl read">${read}을 함께 읽습니다</div></div></div></div>`;
+    const lines = L.length ? L.map(x=>`<div class="ln"><div class="num">${esc(x.no)}<small>번</small></div><div class="ttl">${esc(x.title)}</div></div>`).join("")
+                           : `<div class="ln"><div class="num">—</div><div class="ttl"></div></div>`;
+    return `<div class="row" data-id="${id}"><div class="lab">${song}</div><div class="lns">${lines}</div></div>`;
+  }).join("");
+  const fr = ORDER.map(([id]) => { const L=slot(id); return L===null?1:Math.max(1,L.length); });
+  return `<section class="pg">${headHTML()}<div class="rows" style="grid-template-rows:${fr.map(f=>`minmax(0,${f}fr)`).join(" ")};--lh:${(68/fr.reduce((a,b)=>a+b,0)).toFixed(2)}vh">${rows}</div></section>`;
+}
+
+function single([id,song,read]){
+  const L = slot(id);
+  if (L === null){
+    const a = M.ant[id] || {};
+    return `<section class="pg"><div class="one">
+      <div class="lab">${read}</div>
+      <div class="verse serif">${esc(a.text)}</div>
+      <div class="ref">${esc(a.ref)}</div></div></section>`;
+  }
+  if (L.length <= 1)
+    return `<section class="pg"><div class="one">
+      <div class="lab">${song} 성가</div>
+      <div class="big">${esc(L[0]?.no||"—")}<small>번</small></div>
+      <div class="ttl">${esc(L[0]?.title||"")}</div></div></section>`;
+  return `<section class="pg"><div class="one">
+    <div class="lab">${song} 성가</div>
+    <div class="multi m${L.length}">${L.map(x=>`<div class="mrow"><div class="mnum">${esc(x.no)}<small>번</small></div><div class="mttl">${esc(x.title)}</div></div>`).join("")}</div></div></section>`;
+}
+
+const deck = document.getElementById("deck"), dots = document.getElementById("dots");
+let cur = 0, total = 0;
+
+/* 화면 순서: 종합 → 검정 → 입당 → 검정 → 봉헌 → 검정 → 영성체 → 검정 → 파견 → 검정
+   (짝수 번째 = 내용, 홀수 번째 = 검정 화면) */
+function show(i){
+  cur = Math.max(0, Math.min(total-1, i));
+  deck.style.transform = `translateX(${-cur*100}vw)`;
+  const black = cur % 2 === 1;
+  document.body.classList.toggle("blk", black);
+  [...dots.children].forEach((d,j)=>d.classList.toggle("on", !black && j*2===cur));
+}
+
+function render(){
+  const B = `<section class="pg blk" aria-label="검정 화면"></section>`;
+  deck.innerHTML = summary() + ORDER.map(o => B + single(o)).join("") + B;
+  total = 2 + ORDER.length*2;
+  dots.innerHTML = "<i></i>".repeat(1 + ORDER.length);
+  show(cur);
+}
+
+let status = "";   // 화면 구석에 작게 표시되는 자료 상태
+function setStatus(){
+  document.getElementById("tag").textContent = (status ? status + " · " : "") + "줄을 길게 누르면 수정"
+    + (MASSES.length > 1 ? ` · 날짜를 길게 누르면 미사 선택 (${SI+1}/${MASSES.length})` : "");
+}
+/* 미사 선택: 날짜별로 탭에 기억 (기본은 첫째 미사) */
+const SEL = "mass-sel:";
+function loadSel(k){ try { return +localStorage.getItem(SEL+k) || 0; } catch(_) { return 0; } }
+function saveSel(k,i){ try { localStorage.setItem(SEL+k, i); for (let j=localStorage.length-1;j>=0;j--){ const n=localStorage.key(j); if (n.startsWith(SEL) && n < SEL+keyOf(new Date(Date.now()-7*864e5))) localStorage.removeItem(n); } } catch(_){} }
+let MASSES = [], SI = 0;
+function getRec(k){ const c = getCached(k); return c?.masses?.length ? c : (isApp() ? null : SNAP[k] || null); }   // 앱에서는 미리보기 자료를 쓰지 않음
+
+function build(){
+  K = pickDate();
+  const rec = getRec(K);
+  MASSES = rec ? rec.masses : [];
+  SI = Math.min(loadSel(K), Math.max(0, MASSES.length-1));
+  M = MASSES.length ? normalize(MASSES[SI]) : null;
+  const c = getCached(K)?.masses ? getCached(K) : null;
+  status = c ? `굿뉴스 ${new Date(c.fetched).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})} 받음`
+             : SNAP[K] ? "미리보기 자료" : "";
+  const empty = document.getElementById("empty");
+  if (!M){
+    deck.innerHTML = ""; dots.innerHTML = ""; total = 0;
+    empty.style.display = "grid";
+    empty.textContent = isApp() ? "오늘 매일미사를 불러오는 중입니다… (인터넷 연결을 확인해 주세요)"
+                                : `${K} 의 미리보기 자료가 없습니다.`;
+    setStatus(); return;
+  }
+  empty.style.display = "none";
+  over = loadOv(OK());
+  document.documentElement.style.setProperty("--acc", COLORS[M.color] || COLORS["녹"]);
+  setStatus();
+  cur = 0; render();
+}
+
+/* 앱에서만: 오늘은 매번, 이후 13일치는 12시간 지난 것만 다시 받아 둠 */
+async function refresh(){
+  if (!isApp()) return;
+  const t = new Date();
+  for (let i = 0; i < 14; i++){
+    const k = keyOf(new Date(t.getFullYear(), t.getMonth(), t.getDate()+i));
+    const c = getCached(k);
+    if (i > 0 && c && Date.now() - c.fetched < 12*3600e3) continue;
+    try {
+      const p = await fetchDay(k); rememberTitles(p);
+      if (k === K && !ed.classList.contains("on")){ const keep = cur; build(); show(keep); }
+    } catch(_) {
+      if (i === 0){ status = getCached(K) ? "인터넷 연결 안 됨 · 저장된 자료 사용" : "인터넷 연결 안 됨"; setStatus(); }
+      break;
+    }
+  }
+  try { for (let i = localStorage.length-1; i >= 0; i--){ const n = localStorage.key(i); if (n.startsWith(CK) && n < CK+keyOf(new Date(t.getFullYear(),t.getMonth(),t.getDate()-7))) localStorage.removeItem(n); } } catch(_){}
+}
+
+/* ── 수정 창 ─────────────────────────────────────────── */
+const ed = document.getElementById("ed"), card = document.getElementById("card");
+let edId = null, draft = null;   // draft: 배열(성가) 또는 null(낭독)
+
+function openEd(id){
+  edId = id;
+  const L = slot(id);
+  draft = L === null ? null : L.map(x=>({...x}));
+  if (draft && !draft.length) draft.push({no:"",title:""});
+  drawEd(); ed.classList.add("on");
+}
+function closeEd(){ ed.classList.remove("on"); edId = null; setMode = false; }
+let setMode = false;
+function openSet(){
+  setMode = true; edId = null;
+  const list = MASSES.map((m,i)=>`<button data-a="pick" data-i="${i}" class="${i===SI?"on":""}">${esc(m.day)}</button>`).join("");
+  card.innerHTML = `<h2>오늘의 미사 선택</h2>
+    ${MASSES.length > 1 ? `<div class="pick">${list}</div>` : `<div class="note">오늘은 미사가 하나입니다.</div>`}
+    <div class="bar">${isApp()?`<button data-a="reload">굿뉴스에서 다시 받기</button>`:""}<span class="sp"></span><button data-a="cancel" class="save">닫기</button></div>
+    <div class="note">미사마다 성가와 입당송·영성체송이 다르며, 고친 내용도 미사별로 따로 저장됩니다.</div>`;
+  ed.classList.add("on");
+}
+
+function drawEd(){
+  const [id,song,read] = ORDER.find(o=>o[0]===edId);
+  const seg = read ? `<div class="seg"><button data-a="mode-song" class="${draft?"on":""}">성가 부르기</button><button data-a="mode-read" class="${draft?"":"on"}">${read} 읽기</button></div>` : "";
+  let body;
+  if (draft === null){
+    const a = M.ant[id] || {};
+    body = `<div class="antbox">${esc(a.text)}<br><span class="note">${esc(a.ref)}</span></div>`;
+  } else {
+    body = draft.map((x,i)=>`<div class="sl">
+        <input class="no" data-i="${i}" data-f="no" inputmode="numeric" pattern="[0-9]*" value="${esc(x.no)}" placeholder="번호" aria-label="${i+1}번째 곡 번호">
+        <input data-i="${i}" data-f="title" value="${esc(x.title)}" placeholder="번호를 넣으면 제목이 자동으로 채워집니다" aria-label="${i+1}번째 곡 제목">
+        <button data-a="del" data-i="${i}" aria-label="${i+1}번째 곡 빼기" ${draft.length<2?"disabled":""}>✕</button></div>`).join("")
+      + (draft.length < MAXS ? `<div><button data-a="add">+ 곡 추가</button></div>` : "");
+  }
+  card.innerHTML = `<h2>${song} — 수정</h2>${seg}${body}
+    <div class="bar"><button data-a="reset">원래대로</button><span class="sp"></span><button data-a="cancel">취소</button><button data-a="save" class="save">저장</button></div>
+    <div class="note">저장한 내용은 오늘 하루만 적용되고, 내일은 다시 굿뉴스 추천 성가로 돌아갑니다.</div>`;
+}
+
+let lookT = null;
+card.addEventListener("input", e => {
+  const t = e.target, i = +t.dataset.i;
+  if (!draft || isNaN(i)) return;
+  draft[i][t.dataset.f] = t.value;
+  if (t.dataset.f === "no"){
+    const v = t.value.replace(/\D/g,""); if (v !== t.value) t.value = v; draft[i].no = v;
+    clearTimeout(lookT);
+    lookT = setTimeout(async () => {
+      const tt = v ? await lookupTitle(String(+v)) : "";
+      if (tt && draft && draft[i] && draft[i].no === v){ draft[i].title = tt; const el = card.querySelector(`input[data-i="${i}"][data-f="title"]`); if (el) el.value = tt; }
+    }, 350);
+  }
+});
+card.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const a = b.dataset.a;
+  if (a === "mode-song"){ if (draft===null){ const L=M.songs[edId]; draft = L ? L.map(x=>({...x})) : [{no:"",title:""}]; } drawEd(); }
+  if (a === "mode-read"){ draft = null; drawEd(); }
+  if (a === "add" && draft.length < MAXS){ draft.push({no:"",title:""}); drawEd(); card.querySelectorAll("input.no")[draft.length-1].focus(); }
+  if (a === "del"){ draft.splice(+b.dataset.i,1); drawEd(); }
+  if (a === "cancel") closeEd();
+  if (a === "pick"){ SI = +b.dataset.i; saveSel(K, SI); closeEd(); build(); return; }
+  if (a === "reload"){ b.textContent = "받는 중…"; b.disabled = true;
+    fetchDay(K).then(r => { rememberTitles(r); closeEd(); build(); }).catch(() => { b.textContent = "인터넷 연결을 확인해 주세요"; }); return; }
+  if (a === "reset"){ delete over[edId]; saveOv(OK(),over); closeEd(); render(); }
+  if (a === "save"){
+    let v = draft === null ? null : draft.filter(x=>x.no.trim()||x.title.trim()).map(x=>({no:x.no.trim(),title:x.title.trim()}));
+    if (JSON.stringify(v) === JSON.stringify(M.songs[edId])) delete over[edId]; else over[edId] = v;
+    saveOv(OK(),over); closeEd(); render();
+  }
+});
+ed.addEventListener("pointerdown", e => { if (e.target === ed) closeEd(); });
+
+/* ── 조작: 짧게 누름 = 넘김 / 1페이지 줄 길게 누름 = 수정 ─────────── */
+let sx = null, sy = 0, timer = null, longed = false, holdRow = null;
+function clearHold(){ clearTimeout(timer); timer = null; holdRow?.classList.remove("hold"); holdRow = null; }
+
+addEventListener("pointerdown", e => {
+  if (ed.classList.contains("on")) return;
+  sx = e.clientX; sy = e.clientY; longed = false;
+  const row = cur === 0 && (e.target.closest?.(".row") || e.target.closest?.(".top"));
+  if (row && M){
+    holdRow = row; row.classList.add("hold");
+    timer = setTimeout(() => { longed = true; const id = row.dataset.id; clearHold(); id ? openEd(id) : openSet(); }, 600);
+  }
+});
+addEventListener("pointermove", e => {
+  if (timer && Math.hypot(e.clientX-sx, e.clientY-sy) > 12) clearHold();
+});
+addEventListener("pointerup", e => {
+  if (sx === null) return;
+  const dx = e.clientX - sx; sx = null; clearHold();
+  if (longed || ed.classList.contains("on")) { longed = false; return; }
+  try { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(()=>{}); } catch(_){}
+  if (Math.abs(dx) > 60) show(cur + (dx < 0 ? 1 : -1));
+  else show(cur + (e.clientX > innerWidth/2 ? 1 : -1));
+});
+addEventListener("pointercancel", () => { sx = null; clearHold(); });
+addEventListener("contextmenu", e => e.preventDefault());
+addEventListener("keydown", e => {
+  if (ed.classList.contains("on")){ if (e.key === "Escape") closeEd(); return; }
+  if (["ArrowRight","PageDown"," ","Enter"].includes(e.key)) show(cur+1);
+  if (["ArrowLeft","PageUp"].includes(e.key)) show(cur-1);
+  if (e.key === "Home") show(0);
+});
+addEventListener("hashchange", build);
+addEventListener("resize", () => show(cur));
+document.addEventListener("visibilitychange", () => { if (!document.hidden && pickDate() !== K) build(); });
+
+build();
+refresh();
+}
+</script>
+</body>
+</html>

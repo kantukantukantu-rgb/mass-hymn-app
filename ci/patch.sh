@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# npx cap add android 로 만든 안드로이드 프로젝트에 성당용 설정을 덧붙임
+set -euo pipefail
+MAN=android/app/src/main/AndroidManifest.xml
+# 1) 화면을 가로로 고정 (탭을 뒤집어도 가로 유지)
+sed -i '0,/<activity/s//<activity android:screenOrientation="sensorLandscape"/' "$MAN"
+
+# 2) 미사 중 화면이 꺼지지 않게 + 상단/하단 바 숨김(전체 화면)
+ACT=$(find android/app/src/main/java -name MainActivity.java)
+PKG=$(sed -n 's/^package \(.*\);/\1/p' "$ACT")
+cat > "$ACT" <<JAVA
+package $PKG;
+
+import android.os.Bundle;
+import android.view.WindowManager;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        hideBars();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideBars();
+    }
+
+    private void hideBars() {
+        WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        c.hide(WindowInsetsCompat.Type.systemBars());
+        c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+    }
+}
+JAVA
+echo "patched: $MAN, $ACT"

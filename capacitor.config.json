@@ -1,0 +1,6 @@
+{
+  "appId": "kr.bitgaram.masshymn",
+  "appName": "미사 성가 안내",
+  "webDir": "www",
+  "plugins": { "CapacitorHttp": { "enabled": true } }
+}
