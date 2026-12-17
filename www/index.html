@@ -41,6 +41,10 @@ body{touch-action:none}#ed{touch-action:auto}
 .mttl{font-weight:700;font-size:clamp(26px,4.6vw,76px)}
 .m3 .mnum{font-size:clamp(40px,7vw,116px)}.m3 .mttl{font-size:clamp(22px,3.8vw,62px)}.m3{gap:2.5vh}
 .row:last-child{border:0}
+.row.off{opacity:.35}
+.pg{position:relative}
+#help{position:absolute;left:1.5vw;bottom:1.5vh;min-height:44px;padding:0 14px;font:500 14px "Noto Sans KR",sans-serif;color:var(--dim);background:transparent;border:1px solid var(--line);border-radius:22px;opacity:.6}
+.help{display:grid;gap:10px;font-size:18px;line-height:1.55}.help b{color:var(--acc);font-weight:700}.help p{margin:0}
 .lab{font-size:clamp(18px,2.8vw,44px);color:var(--dim);font-weight:500}
 .num{font-size:clamp(28px,5vw,80px);font-weight:700;color:var(--acc);font-variant-numeric:tabular-nums}
 .num small{font-size:.45em;color:var(--dim);margin-left:.2em}
@@ -74,11 +78,13 @@ body.blk #dots,body.blk #tag{display:none}
 .seg{display:flex;gap:8px}
 .seg button{flex:1}
 .wdt{display:grid;gap:6px}
-.wdr{display:grid;grid-template-columns:110px 1fr 1fr;gap:8px;align-items:center}
+.wdr{display:grid;grid-template-columns:90px repeat(4,minmax(0,1fr));gap:6px;align-items:center}
 .wdr b{font-weight:500}.wdr.now b{color:var(--acc)}
 .wdr.hd span,.wdr.hd b{font-size:15px;color:var(--dim);text-align:center}.wdr.hd b{text-align:left}
 .card .wdr button{min-height:44px;font-size:18px}
 .card .wdr button.rd{background:#16130f;border-color:var(--acc);color:var(--acc)}
+.card .wdr button.no{background:#16130f;color:#6d6559;text-decoration:line-through}
+.card .wdr button{padding:0 6px;font-size:16px}
 .pick{display:grid;gap:10px}.pick button{text-align:left}.pick button.on{background:var(--acc);color:#16130f;border-color:var(--acc);font-weight:700}
 .top{position:relative}.top.hold{background:color-mix(in srgb,var(--acc) 14%,transparent)}
 .seg button.on{background:var(--acc);color:#16130f;border-color:var(--acc)}
@@ -211,19 +217,24 @@ async function fetchDay(k){
 }
 
 /* 추천 성가가 없는 순서: 입당·영성체는 입당송·영성체송 낭독으로, 봉헌·파견은 빈칸(—) */
-/* 요일별 기본: 입당·영성체 때 성가를 부를지(s), 입당송·영성체송을 읽을지(r). 문자열 7자리 = 일월화수목금토 */
+/* 요일별 기본: s = 성가, r = 입당송·영성체송 읽기(입당·영성체만), n = 없음. 문자열 7자리 = 일월화수목금토 */
 const WDK = "weekday-defaults";
-function loadWd(){ try { const v = JSON.parse(localStorage.getItem(WDK)); if (v?.entrance?.length===7 && v?.communion?.length===7) return v; } catch(_){} return { entrance:"sssssss", communion:"sssssss" }; }
+function loadWd(){
+  const d = { entrance:"sssssss", offertory:"sssssss", communion:"sssssss", dismissal:"sssssss" };
+  try { const v = JSON.parse(localStorage.getItem(WDK)) || {}; for (const k in d) if (v[k]?.length === 7) d[k] = v[k]; } catch(_){}
+  return d;
+}
 function saveWd(v){ try { localStorage.setItem(WDK, JSON.stringify(v)); } catch(_){} }
 const wdOf = k => { const [y,m,d] = k.split("-").map(Number); return new Date(y,m-1,d).getDay(); };
 
-/* 기본값 만들기: 요일 설정이 '읽기'이면 입당송·영성체송, '성가'이면 굿뉴스 추천 성가
-   (성가로 정한 날이라도 추천 성가가 없으면 입당송·영성체송으로 표시) */
+/* 기본값 만들기: 요일 설정이 '없음'이면 그 순서를 건너뛰고, '읽기'이면 입당송·영성체송, '성가'이면 굿뉴스 추천 성가
+   (성가로 정한 날이라도 추천 성가가 없으면 입당송·영성체송으로 표시)
+   각 순서의 값: [{no,title}…] = 성가 / null = 입당송·영성체송 읽기 / "none" = 없음 */
 function normalize(p, k){
   const s = {...p.songs}, wd = loadWd(), w = wdOf(k);
-  for (const id of ["entrance","communion"]){
-    if (!p.ant?.[id]) continue;
-    if (wd[id][w] === "r" || !s[id]?.length) s[id] = null;
+  for (const id of ["entrance","offertory","communion","dismissal"]){
+    if (wd[id][w] === "n"){ s[id] = "none"; continue; }
+    if ((id === "entrance" || id === "communion") && p.ant?.[id] && (wd[id][w] === "r" || !s[id]?.length)) s[id] = null;
   }
   return { day:p.day, color:p.color, ant:p.ant||{}, songs:s };
 }
@@ -285,14 +296,16 @@ function headHTML(){
 function summary(){
   const rows = ORDER.map(([id,song,read]) => {
     const L = slot(id);
+    if (L === "none")
+      return `<div class="row off" data-id="${id}"><div class="lab">${song}</div><div class="lns n1"><div class="ln"><div class="num"></div><div class="ttl read">없음</div></div></div></div>`;
     if (L === null)
       return `<div class="row" data-id="${id}"><div class="lab">${read}</div><div class="lns n1"><div class="ln"><div class="num">—</div><div class="ttl read">${read}을 함께 읽습니다</div></div></div></div>`;
     const lines = L.length ? L.map(x=>`<div class="ln"><div class="num">${esc(x.no)}<small>번</small></div><div class="ttl">${esc(x.title)}</div></div>`).join("")
                            : `<div class="ln"><div class="num">—</div><div class="ttl"></div></div>`;
     return `<div class="row" data-id="${id}"><div class="lab">${song}</div><div class="lns">${lines}</div></div>`;
   }).join("");
-  const fr = ORDER.map(([id]) => { const L=slot(id); return L===null?1:Math.max(1,L.length); });
-  return `<section class="pg">${headHTML()}<div class="rows" style="grid-template-rows:${fr.map(f=>`minmax(0,${f}fr)`).join(" ")};--lh:${(68/fr.reduce((a,b)=>a+b,0)).toFixed(2)}vh">${rows}</div></section>`;
+  const fr = ORDER.map(([id]) => { const L=slot(id); return L==="none"?0.6:L===null?1:Math.max(1,L.length); });
+  return `<section class="pg">${headHTML()}<button id="help" aria-label="도움말">? 도움말</button><div class="rows" style="grid-template-rows:${fr.map(f=>`minmax(0,${f}fr)`).join(" ")};--lh:${(68/fr.reduce((a,b)=>a+b,0)).toFixed(2)}vh">${rows}</div></section>`;
 }
 
 function single([id,song,read]){
@@ -328,11 +341,12 @@ function show(i){
 }
 
 function render(){
-  const nm = ["종합", ...ORDER.map(([id,song,read]) => slot(id) === null ? read : `${song} 성가`)];
+  const V = ORDER.filter(([id]) => slot(id) !== "none");          // '없음'인 순서는 화면을 건너뜀
+  const nm = ["종합", ...V.map(([id,song,read]) => slot(id) === null ? read : `${song} 성가`)];
   const B = j => `<section class="pg blk" aria-label="검정 화면"><div class="hint l">◀ ${nm[j]}</div><div class="hint r">${nm[j+1] ? nm[j+1]+" ▶" : "끝"}</div></section>`;
-  deck.innerHTML = summary() + ORDER.map((o,j) => B(j) + single(o)).join("") + B(ORDER.length);
-  total = 2 + ORDER.length*2;
-  dots.innerHTML = "<i></i>".repeat(1 + ORDER.length);
+  deck.innerHTML = summary() + V.map((o,j) => B(j) + single(o)).join("") + B(V.length);
+  total = 2 + V.length*2;
+  dots.innerHTML = "<i></i>".repeat(1 + V.length);
   show(cur);
 }
 
@@ -398,9 +412,22 @@ let edId = null, draft = null;   // draft: 배열(성가) 또는 null(낭독)
 function openEd(id){
   edId = id;
   const L = slot(id);
-  draft = L === null ? null : L.map(x=>({...x}));
-  if (draft && !draft.length) draft.push({no:"",title:""});
+  draft = L === null ? null : L === "none" ? "none" : L.map(x=>({...x}));
+  if (Array.isArray(draft) && !draft.length) draft.push({no:"",title:""});
   drawEd(); ed.classList.add("on");
+}
+function openHelp(){
+  setMode = true; edId = null;
+  card.innerHTML = `<h2>도움말</h2><div class="help">
+    <p><b>넘기기</b> — 화면을 왼쪽으로 밀거나 오른쪽을 누르면 다음, 반대로 하면 이전입니다.</p>
+    <p><b>순서</b> — 종합 → 입당 → 봉헌 → 영성체 → 파견. 각 화면 사이에는 검정 화면이 있고, 검정 화면 아래 구석에 앞뒤 화면 이름이 흐리게 보입니다.</p>
+    <p><b>성가 바꾸기</b> — 바꿀 화면(또는 첫 화면의 그 줄)을 길게 누르세요. 번호만 넣으면 제목은 자동으로 채워집니다. 고친 내용은 오늘 하루만 적용됩니다.</p>
+    <p><b>성가 / 입당송 / 없음</b> — 수정 창 위쪽 버튼으로 바꿉니다. '없음'은 그 순서를 건너뜁니다.</p>
+    <p><b>설정</b> — 첫 화면의 날짜를 길게 누르면 요일별 기본(성가·입당송·없음), 미사 선택(성탄 등), 굿뉴스에서 다시 받기가 있습니다.</p>
+    <p><b>자료</b> — 굿뉴스 추천 성가를 자동으로 받아 2주치를 저장해 둡니다. 인터넷이 끊겨도 저장된 자료로 나옵니다. 받은 시각은 첫 화면 오른쪽 아래에 있습니다.</p>
+    <p><b>이상할 때</b> — 앱을 껐다 켜거나, 설정에서 '굿뉴스에서 다시 받기'를 누르세요.</p>
+  </div><div class="bar"><span class="sp"></span><button data-a="cancel" class="save">닫기</button></div>`;
+  ed.classList.add("on");
 }
 function closeEd(){ ed.classList.remove("on"); edId = null; setMode = false; }
 let setMode = false;
@@ -408,21 +435,26 @@ function openSet(){
   setMode = true; edId = null;
   const wd = loadWd(), today = wdOf(K);
   const list = MASSES.map((m,i)=>`<button data-a="pick" data-i="${i}" class="${i===SI?"on":""}">${esc(m.day)}</button>`).join("");
-  const tog = (part,d,lab) => `<button data-a="wd" data-p="${part}" data-d="${d}" class="${wd[part][d]==="r"?"rd":""}">${wd[part][d]==="r"?lab:"성가"}</button>`;
-  const rows = WD.map((n,d)=>`<div class="wdr${d===today?" now":""}"><b>${n}${d===today?" (오늘)":""}</b>${tog("entrance",d,"입당송")}${tog("communion",d,"영성체송")}</div>`).join("");
+  const LBL = { s:"성가", r:{entrance:"입당송",communion:"영성체송"}, n:"없음" };
+  const tog = (part,d) => { const v = wd[part][d]; const t = v==="r" ? LBL.r[part] : LBL[v];
+    return `<button data-a="wd" data-p="${part}" data-d="${d}" class="${v==="r"?"rd":v==="n"?"no":""}">${t}</button>`; };
+  const rows = WD.map((n,d)=>`<div class="wdr${d===today?" now":""}"><b>${n}${d===today?" (오늘)":""}</b>${ORDER.map(([id])=>tog(id,d)).join("")}</div>`).join("");
   card.innerHTML = `<h2>설정</h2>
     ${MASSES.length > 1 ? `<div class="note">오늘의 미사 선택 — 미사마다 성가·입당송이 다르고, 고친 내용도 미사별로 저장됩니다.</div><div class="pick">${list}</div>` : ""}
-    <div class="note">요일별 기본 — 눌러서 '성가' ↔ '입당송/영성체송'을 바꿉니다. 굿뉴스 추천 성가가 없는 날은 성가로 정해도 입당송·영성체송이 나옵니다.</div>
-    <div class="wdt"><div class="wdr hd"><b>요일</b><span>입당</span><span>영성체</span></div>${rows}</div>
+    <div class="note">요일별 기본 — 누를 때마다 바뀝니다. 입당·영성체: 성가 → 입당송/영성체송 → 없음, 봉헌·파견: 성가 ↔ 없음. '없음'인 순서는 화면을 건너뜁니다. 굿뉴스 추천 성가가 없는 날은 성가로 정해도 입당송·영성체송이 나옵니다.</div>
+    <div class="wdt"><div class="wdr hd"><b>요일</b><span>입당</span><span>봉헌</span><span>영성체</span><span>파견</span></div>${rows}</div>
     <div class="bar">${isApp()?`<button data-a="reload">굿뉴스에서 다시 받기</button>`:""}<span class="sp"></span><button data-a="close-set" class="save">닫기</button></div>`;
   ed.classList.add("on");
 }
 
 function drawEd(){
   const [id,song,read] = ORDER.find(o=>o[0]===edId);
-  const seg = read ? `<div class="seg"><button data-a="mode-song" class="${draft?"on":""}">성가 부르기</button><button data-a="mode-read" class="${draft?"":"on"}">${read} 읽기</button></div>` : "";
+  const isS = Array.isArray(draft);
+  const seg = `<div class="seg"><button data-a="mode-song" class="${isS?"on":""}">성가 부르기</button>${read?`<button data-a="mode-read" class="${draft===null?"on":""}">${read} 읽기</button>`:""}<button data-a="mode-none" class="${draft==="none"?"on":""}">없음</button></div>`;
   let body;
-  if (draft === null){
+  if (draft === "none"){
+    body = `<div class="antbox">이 순서는 화면에 나오지 않고 건너뜁니다. 첫 화면에는 흐리게 '없음'으로 표시됩니다.</div>`;
+  } else if (draft === null){
     const a = M.ant[id] || {};
     body = `<div class="antbox">${esc(a.text)}<br><span class="note">${esc(a.ref)}</span></div>`;
   } else {
@@ -440,7 +472,7 @@ function drawEd(){
 let lookT = null;
 card.addEventListener("input", e => {
   const t = e.target, i = +t.dataset.i;
-  if (!draft || isNaN(i)) return;
+  if (!Array.isArray(draft) || isNaN(i)) return;
   draft[i][t.dataset.f] = t.value;
   if (t.dataset.f === "no"){
     const v = t.value.replace(/\D/g,""); if (v !== t.value) t.value = v; draft[i].no = v;
@@ -454,20 +486,22 @@ card.addEventListener("input", e => {
 card.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   const a = b.dataset.a;
-  if (a === "mode-song"){ if (draft===null){ const L=MASSES[SI].songs[edId]; draft = L?.length ? L.map(x=>({...x})) : [{no:"",title:""}]; } drawEd(); }
+  if (a === "mode-none"){ draft = "none"; drawEd(); }
+  if (a === "mode-song"){ if (!Array.isArray(draft)){ const L=MASSES[SI].songs[edId]; draft = L?.length ? L.map(x=>({...x})) : [{no:"",title:""}]; } drawEd(); }
   if (a === "mode-read"){ draft = null; drawEd(); }
   if (a === "add" && draft.length < MAXS){ draft.push({no:"",title:""}); drawEd(); card.querySelectorAll("input.no")[draft.length-1].focus(); }
   if (a === "del"){ draft.splice(+b.dataset.i,1); drawEd(); }
   if (a === "cancel") closeEd();
   if (a === "close-set"){ closeEd(); const keep = cur; build(); show(keep); return; }
   if (a === "wd"){ const wd = loadWd(), p = b.dataset.p, d = +b.dataset.d;
-    wd[p] = wd[p].slice(0,d) + (wd[p][d]==="r" ? "s" : "r") + wd[p].slice(d+1); saveWd(wd); openSet(); return; }
+    const cyc = (p === "entrance" || p === "communion") ? {s:"r", r:"n", n:"s"} : {s:"n", n:"s", r:"s"};
+    wd[p] = wd[p].slice(0,d) + cyc[wd[p][d]] + wd[p].slice(d+1); saveWd(wd); openSet(); return; }
   if (a === "pick"){ SI = +b.dataset.i; saveSel(K, SI); closeEd(); build(); return; }
   if (a === "reload"){ b.textContent = "받는 중…"; b.disabled = true;
     fetchDay(K).then(r => { rememberTitles(r); closeEd(); build(); }).catch(() => { b.textContent = "인터넷 연결을 확인해 주세요"; }); return; }
   if (a === "reset"){ delete over[edId]; saveOv(OK(),over); closeEd(); render(); }
   if (a === "save"){
-    let v = draft === null ? null : draft.filter(x=>x.no.trim()||x.title.trim()).map(x=>({no:x.no.trim(),title:x.title.trim()}));
+    let v = draft === null || draft === "none" ? draft : draft.filter(x=>x.no.trim()||x.title.trim()).map(x=>({no:x.no.trim(),title:x.title.trim()}));
     if (JSON.stringify(v) === JSON.stringify(M.songs[edId])) delete over[edId]; else over[edId] = v;
     saveOv(OK(),over); closeEd(); render();
   }
@@ -481,8 +515,10 @@ function clearHold(){ clearTimeout(timer); timer = null; holdRow?.classList.remo
 /* 밀어서 넘기기: 화면이 손가락을 따라 움직이고, 화면 폭의 15% 이상 밀거나 빠르게 튕기면 넘어감.
    거의 움직이지 않고 떼면 '누르기'로 보고 왼쪽/오른쪽 절반에 따라 이전/다음 */
 let st = 0, dragging = false;
+document.addEventListener("click", e => { if (e.target.closest?.("#help")) openHelp(); });
 addEventListener("pointerdown", e => {
   if (ed.classList.contains("on") || !total) return;
+  if (e.target.closest?.("#help")) { sx = null; return; }
   sx = e.clientX; sy = e.clientY; st = Date.now(); longed = false; dragging = false;
   const row = cur === 0 ? (e.target.closest?.(".row") || e.target.closest?.(".top"))
             : cur % 2 === 0 ? document.querySelectorAll(".pg")[cur].querySelector(".one") : null;
