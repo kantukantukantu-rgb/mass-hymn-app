@@ -39,7 +39,28 @@ public class MainActivity extends BridgeActivity {
     }
 }
 JAVA
-# 3) 앱 아이콘(빛의 십자가)과 시작 화면 그림을 ci/res 의 것으로 바꿈
+# 3) 서명 키를 빌드 설정에 직접 지정 (빌드마다 같은 키 → 덮어 설치 가능)
+#    + 빌드할 때마다 버전 번호를 올림 (GitHub 실행 번호 사용)
+GR=android/app/build.gradle
+sed -i "s/versionCode 1$/versionCode ${GITHUB_RUN_NUMBER:-1}/" "$GR"
+cat >> "$GR" <<'GRADLE'
+
+android {
+    signingConfigs {
+        debug {
+            storeFile rootProject.file("../ci/debug.keystore")
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.debug }
+    }
+}
+GRADLE
+
+# 4) 앱 아이콘(빛의 십자가)과 시작 화면 그림을 ci/res 의 것으로 바꿈
 cp -r ci/res/. android/app/src/main/res/
 
 echo "patched: $MAN, $ACT, icons"
