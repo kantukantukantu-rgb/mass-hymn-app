@@ -39,4 +39,7 @@ public class MainActivity extends BridgeActivity {
     }
 }
 JAVA
-echo "patched: $MAN, $ACT"
+# 3) 앱 아이콘(빛의 십자가)과 시작 화면 그림을 ci/res 의 것으로 바꿈
+cp -r ci/res/. android/app/src/main/res/
+
+echo "patched: $MAN, $ACT, icons"

@@ -43,7 +43,7 @@ body{touch-action:none}#ed{touch-action:auto}
 .row:last-child{border:0}
 .row.off{opacity:.35}
 .pg{position:relative}
-#help{position:absolute;left:1.5vw;bottom:1.5vh;min-height:44px;padding:0 14px;font:500 14px "Noto Sans KR",sans-serif;color:var(--dim);background:transparent;border:1px solid var(--line);border-radius:22px;opacity:.6}
+#help{position:absolute;left:1.5vw;bottom:1.5vh;min-height:52px;padding:0 22px;font:700 19px "Noto Sans KR",sans-serif;color:#16130f;background:var(--acc);border:0;border-radius:26px;box-shadow:0 2px 10px rgba(0,0,0,.4)}
 .help{display:grid;gap:10px;font-size:18px;line-height:1.55}.help b{color:var(--acc);font-weight:700}.help p{margin:0}
 .lab{font-size:clamp(18px,2.8vw,44px);color:var(--dim);font-weight:500}
 .num{font-size:clamp(28px,5vw,80px);font-weight:700;color:var(--acc);font-variant-numeric:tabular-nums}
@@ -66,6 +66,9 @@ body{touch-action:none}#ed{touch-action:auto}
 .hint.l{left:2vw}.hint.r{right:2vw}
 body.blk #dots,body.blk #tag{display:none}
 #empty{position:fixed;inset:0;display:none;place-items:center;text-align:center;font-size:clamp(20px,3vw,44px);padding:6vw}
+#empty .bar{justify-content:center;margin-top:3vh}#empty button{min-height:52px;padding:0 22px;font:500 20px "Noto Sans KR",sans-serif;color:var(--ink);background:#2f2922;border:1px solid var(--line);border-radius:10px}
+.otherday{margin-left:.6em;padding:.1em .5em;font-size:.5em;vertical-align:middle;color:#16130f;background:var(--acc);border-radius:6px}
+.datebar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.datebar input{flex:1;min-width:170px}
 </style>
 <style>
 .row{position:relative}
@@ -267,10 +270,16 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const pad = n => String(n).padStart(2,"0");
 const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 
+/* 볼 날짜: 설정에서 고른 날짜(VIEW) → 주소의 #d20261225 → 오늘. VIEW는 앱을 다시 켜면 오늘로 돌아감 */
+let VIEW = null;
 function pickDate(){
+  if (VIEW) return VIEW;
   const m = location.hash.match(/^#d(\d{4})(\d{2})(\d{2})$/);
   return m ? `${m[1]}-${m[2]}-${m[3]}` : keyOf(new Date());
 }
+const todayKey = () => keyOf(new Date());
+const shiftKey = (k,n) => { const [y,m,d] = k.split("-").map(Number); return keyOf(new Date(y,m-1,d+n)); };
+function goDate(k){ VIEW = (k === todayKey() && !location.hash) ? null : k; closeEd(); build(); }
 
 /* ── 해설자 수정값: 날짜별로 탭에 저장 → 다음 날에는 자동으로 기본값 ── */
 const OV = "hymn-override:";
@@ -289,7 +298,8 @@ const slot = id => (id in over) ? over[id] : M.songs[id];   // 실제로 보여 
 function headHTML(){
   const [y,mo,da] = K.split("-").map(Number);
   const w = WD[new Date(y,mo-1,da).getDay()];
-  return `<div class="top"><div class="date">${y}년 ${mo}월 ${da}일 ${w}요일</div>
+  const other = K !== todayKey() ? `<span class="otherday">오늘 아님</span>` : "";
+  return `<div class="top"><div class="date">${y}년 ${mo}월 ${da}일 ${w}요일${other}</div>
     <div class="day">${esc(M.day)}${M.feast?`<br><b>${esc(M.feast)}</b>`:""}</div></div>`;
 }
 
@@ -362,6 +372,12 @@ function saveSel(k,i){ try { localStorage.setItem(SEL+k, i); for (let j=localSto
 let MASSES = [], SI = 0;
 function getRec(k){ const c = getCached(k); return c?.masses?.length ? c : (isApp() ? null : SNAP[k] || null); }   // 앱에서는 미리보기 자료를 쓰지 않음
 
+let tried = null;   // 저장되지 않은 날짜는 앱에서 그때 굿뉴스에서 받아 옴 (같은 날짜는 한 번만 시도)
+document.getElementById("empty").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.e === "today") goDate(todayKey());
+  if (b.dataset.e === "set") openSet();
+});
 function build(){
   K = pickDate();
   const rec = getRec(K);
@@ -375,9 +391,12 @@ function build(){
   if (!M){
     deck.innerHTML = ""; dots.innerHTML = ""; total = 0;
     empty.style.display = "grid";
-    empty.textContent = isApp() ? "오늘 매일미사를 불러오는 중입니다… (인터넷 연결을 확인해 주세요)"
-                                : `${K} 의 미리보기 자료가 없습니다.`;
-    setStatus(); return;
+    const [y,mo,da] = K.split("-").map(Number);
+    const msg = isApp() ? `${mo}월 ${da}일 매일미사를 불러오는 중입니다… (인터넷 연결을 확인해 주세요)` : `${mo}월 ${da}일의 미리보기 자료가 없습니다.`;
+    empty.innerHTML = `<div><div>${msg}</div><div class="bar">${K !== todayKey() ? `<button data-e="today">오늘로 돌아가기</button>` : ""}<button data-e="set">설정</button></div></div>`;
+    setStatus();
+    if (isApp() && tried !== K){ tried = K; const k = K; fetchDay(k).then(r => { rememberTitles(r); if (pickDate() === k) build(); }).catch(() => {}); }
+    return;
   }
   empty.style.display = "none";
   over = loadOv(OK());
@@ -423,7 +442,8 @@ function openHelp(){
     <p><b>순서</b> — 종합 → 입당 → 봉헌 → 영성체 → 파견. 각 화면 사이에는 검정 화면이 있고, 검정 화면 아래 구석에 앞뒤 화면 이름이 흐리게 보입니다.</p>
     <p><b>성가 바꾸기</b> — 바꿀 화면(또는 첫 화면의 그 줄)을 길게 누르세요. 번호만 넣으면 제목은 자동으로 채워집니다. 고친 내용은 오늘 하루만 적용됩니다.</p>
     <p><b>성가 / 입당송 / 없음</b> — 수정 창 위쪽 버튼으로 바꿉니다. '없음'은 그 순서를 건너뜁니다.</p>
-    <p><b>설정</b> — 첫 화면의 날짜를 길게 누르면 요일별 기본(성가·입당송·없음), 미사 선택(성탄 등), 굿뉴스에서 다시 받기가 있습니다.</p>
+    <p><b>설정</b> — 첫 화면의 날짜를 길게 누르면 다른 날짜 보기, 요일별 기본(성가·입당송·없음), 미사 선택(성탄 등), 굿뉴스에서 다시 받기가 있습니다.</p>
+    <p><b>다른 날짜</b> — 설정에서 하루 전·하루 뒤로 옮기거나 날짜를 고릅니다. 오늘이 아닌 날은 날짜 옆에 '오늘 아님'이 표시되고, 앱을 다시 켜면 오늘로 돌아옵니다.</p>
     <p><b>자료</b> — 굿뉴스 추천 성가를 자동으로 받아 2주치를 저장해 둡니다. 인터넷이 끊겨도 저장된 자료로 나옵니다. 받은 시각은 첫 화면 오른쪽 아래에 있습니다.</p>
     <p><b>이상할 때</b> — 앱을 껐다 켜거나, 설정에서 '굿뉴스에서 다시 받기'를 누르세요.</p>
   </div><div class="bar"><span class="sp"></span><button data-a="cancel" class="save">닫기</button></div>`;
@@ -438,8 +458,11 @@ function openSet(){
   const LBL = { s:"성가", r:{entrance:"입당송",communion:"영성체송"}, n:"없음" };
   const tog = (part,d) => { const v = wd[part][d]; const t = v==="r" ? LBL.r[part] : LBL[v];
     return `<button data-a="wd" data-p="${part}" data-d="${d}" class="${v==="r"?"rd":v==="n"?"no":""}">${t}</button>`; };
-  const rows = WD.map((n,d)=>`<div class="wdr${d===today?" now":""}"><b>${n}${d===today?" (오늘)":""}</b>${ORDER.map(([id])=>tog(id,d)).join("")}</div>`).join("");
+  const rows = WD.map((n,d)=>`<div class="wdr${d===today?" now":""}"><b>${n}${d===today?(K===todayKey()?" (오늘)":" (이 날)"):""}</b>${ORDER.map(([id])=>tog(id,d)).join("")}</div>`).join("");
   card.innerHTML = `<h2>설정</h2>
+    <div class="note">날짜 보기 — 다른 날짜의 성가를 미리 볼 수 있습니다. 앱을 다시 켜면 오늘로 돌아옵니다.</div>
+    <div class="datebar"><button data-a="day" data-n="-1">◀ 하루 전</button><button data-a="day" data-n="0">오늘</button><button data-a="day" data-n="1">하루 뒤 ▶</button>
+      <input type="date" id="dpick" value="${K}" aria-label="날짜 고르기"></div>
     ${MASSES.length > 1 ? `<div class="note">오늘의 미사 선택 — 미사마다 성가·입당송이 다르고, 고친 내용도 미사별로 저장됩니다.</div><div class="pick">${list}</div>` : ""}
     <div class="note">요일별 기본 — 누를 때마다 바뀝니다. 입당·영성체: 성가 → 입당송/영성체송 → 없음, 봉헌·파견: 성가 ↔ 없음. '없음'인 순서는 화면을 건너뜁니다. 굿뉴스 추천 성가가 없는 날은 성가로 정해도 입당송·영성체송이 나옵니다.</div>
     <div class="wdt"><div class="wdr hd"><b>요일</b><span>입당</span><span>봉헌</span><span>영성체</span><span>파견</span></div>${rows}</div>
@@ -470,6 +493,7 @@ function drawEd(){
 }
 
 let lookT = null;
+card.addEventListener("change", e => { if (e.target.id === "dpick" && e.target.value) goDate(e.target.value); });
 card.addEventListener("input", e => {
   const t = e.target, i = +t.dataset.i;
   if (!Array.isArray(draft) || isNaN(i)) return;
@@ -496,6 +520,7 @@ card.addEventListener("click", e => {
   if (a === "wd"){ const wd = loadWd(), p = b.dataset.p, d = +b.dataset.d;
     const cyc = (p === "entrance" || p === "communion") ? {s:"r", r:"n", n:"s"} : {s:"n", n:"s", r:"s"};
     wd[p] = wd[p].slice(0,d) + cyc[wd[p][d]] + wd[p].slice(d+1); saveWd(wd); openSet(); return; }
+  if (a === "day"){ const n = +b.dataset.n; goDate(n === 0 ? todayKey() : shiftKey(K, n)); return; }
   if (a === "pick"){ SI = +b.dataset.i; saveSel(K, SI); closeEd(); build(); return; }
   if (a === "reload"){ b.textContent = "받는 중…"; b.disabled = true;
     fetchDay(K).then(r => { rememberTitles(r); closeEd(); build(); }).catch(() => { b.textContent = "인터넷 연결을 확인해 주세요"; }); return; }
@@ -559,7 +584,7 @@ addEventListener("keydown", e => {
 });
 addEventListener("hashchange", build);
 addEventListener("resize", () => show(cur));
-document.addEventListener("visibilitychange", () => { if (!document.hidden && pickDate() !== K) build(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !VIEW && pickDate() !== K) build(); });
 
 build();
 refresh();

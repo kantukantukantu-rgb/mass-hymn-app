@@ -1,6 +1,10 @@
 {
   "appId": "kr.bitgaram.masshymn",
-  "appName": "미사 성가 안내",
+  "appName": "빛가람 전례",
   "webDir": "www",
-  "plugins": { "CapacitorHttp": { "enabled": true } }
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
 }
