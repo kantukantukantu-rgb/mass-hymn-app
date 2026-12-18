@@ -1,4 +1,4 @@
-# 미사 성가 안내 (빛가람동성당)
+# 빛가람 전례 (빛가람동성당 미사 성가 안내)
 
 갤럭시탭에서 실행해 성전 TV(무선 송신기)로 미사 성가 번호·입당송·영성체송을 띄우는 앱입니다.
 굿뉴스 매일미사의 추천 성가와 입당송·영성체송을 자동으로 불러옵니다.
@@ -7,6 +7,14 @@
 탭의 인터넷 브라우저에서 아래 주소를 열면 설치 파일이 내려받아집니다.
 
 https://github.com/kantukantukantu-rgb/mass-hymn-app/releases/download/apk/mass-hymn.apk
+
+## 윈도우 노트북에서 쓰기
+아래 주소에서 실행 파일을 받아 더블클릭하면 바로 실행됩니다 (설치 과정 없음).
+
+https://github.com/kantukantukantu-rgb/mass-hymn-app/releases/download/win/bitgaram-liturgy.exe
+
+- 처음 실행할 때 "Windows의 PC 보호" 창이 뜨면 '추가 정보' → '실행'을 누르세요.
+- 방향키 ← → 로 넘기고, F11 로 전체 화면을 켜고 끕니다. 끌 때는 Alt+F4.
 
 ## 사용법
 - 넘기기: 왼쪽으로 밀기 또는 오른쪽 누르기 = 다음 / 오른쪽으로 밀기 또는 왼쪽 누르기 = 이전

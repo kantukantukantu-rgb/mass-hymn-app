@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>미사 성가 안내</title>
+<title>빛가람 전례</title>
 <meta name="claude:search" content="성당 미사 중 TV에 띄우는 성가 안내 화면입니다. 첫 화면에 입당·봉헌·영성체·파견 성가 번호와 제목을 모아 보여 주고, 화면을 누르면 순서별 화면이 한 장씩 넘어갑니다. 성가가 없는 날에는 입당송과 영성체송 본문을 띄우며, 첫 화면의 줄을 길게 누르면 그날의 성가 번호를 고칠 수 있습니다. 어두운 바탕에 큰 글씨의 전례 안내판 형태입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@500;700&display=swap" rel="stylesheet">
@@ -195,10 +195,11 @@ const SNAP = {
 
 const GN = "https://maria.catholic.or.kr";
 const CK = "gn:";
-const isApp = () => !!window.Capacitor?.Plugins?.CapacitorHttp;
+const isApp = () => !!(window.Capacitor?.Plugins?.CapacitorHttp || window.desktopHttp);   // 안드로이드 앱 또는 윈도우 앱
 function getCached(k){ try { return JSON.parse(localStorage.getItem(CK+k)); } catch(_) { return null; } }
 function putCached(k,v){ try { localStorage.setItem(CK+k, JSON.stringify(v)); } catch(_){} }
 async function getHtml(url){
+  if (window.desktopHttp) return await window.desktopHttp.get(url);   // 윈도우 앱
   if (isApp()){ const r = await window.Capacitor.Plugins.CapacitorHttp.get({url, responseType:"text"}); return r.data; }
   const r = await fetch(url); return await r.text();
 }

@@ -1,0 +1,20 @@
+{
+  "name": "bitgaram-liturgy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "빛가람 전례 - 미사 성가 안내 (윈도우용)",
+  "main": "main.js",
+  "author": "Bitgaram Parish",
+  "devDependencies": {
+    "electron": "35.7.5",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "kr.bitgaram.masshymn",
+    "productName": "BitgaramLiturgy",
+    "files": ["main.js", "preload.js", "icon.ico", "app/**"],
+    "directories": { "output": "dist" },
+    "win": { "target": "portable", "icon": "icon.ico" },
+    "portable": { "artifactName": "bitgaram-liturgy.exe" }
+  }
+}
