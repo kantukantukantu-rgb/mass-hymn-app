@@ -43,6 +43,7 @@ body{touch-action:none}#ed{touch-action:auto}
 .row:last-child{border:0}
 .row.off{opacity:.35}
 .pg{position:relative}
+#quit{position:absolute;left:calc(1.5vw + 150px);bottom:1.5vh;min-height:52px;padding:0 20px;font:500 17px "Noto Sans KR",sans-serif;color:var(--ink);background:#2f2922;border:1px solid var(--line);border-radius:26px}
 #help{position:absolute;left:1.5vw;bottom:1.5vh;min-height:52px;padding:0 22px;font:700 19px "Noto Sans KR",sans-serif;color:#16130f;background:var(--acc);border:0;border-radius:26px;box-shadow:0 2px 10px rgba(0,0,0,.4)}
 .help{display:grid;gap:10px;font-size:18px;line-height:1.55}.help b{color:var(--acc);font-weight:700}.help p{margin:0}
 .lab{font-size:clamp(18px,2.8vw,44px);color:var(--dim);font-weight:500}
@@ -81,7 +82,8 @@ body.blk #dots,body.blk #tag{display:none}
 .seg{display:flex;gap:8px}
 .seg button{flex:1}
 .wdt{display:grid;gap:6px}
-.wdr{display:grid;grid-template-columns:90px repeat(4,minmax(0,1fr));gap:6px;align-items:center}
+.wdr{display:grid;grid-template-columns:96px repeat(4,minmax(0,1fr));gap:6px;align-items:center}
+.pick button b{color:inherit}
 .wdr b{font-weight:500}.wdr.now b{color:var(--acc)}
 .wdr.hd span,.wdr.hd b{font-size:15px;color:var(--dim);text-align:center}.wdr.hd b{text-align:left}
 .card .wdr button{min-height:44px;font-size:18px}
@@ -171,6 +173,7 @@ const E = {entrance:[],offertory:[],communion:[],dismissal:[]};
 const XMAS = { entrance:[{no:"102",title:"어서 가 경배하세"}], offertory:[{no:"107",title:"천사의 찬송"},{no:"112",title:"구유에 누워계시니"}],
                communion:[{no:"106",title:"찬바람 스치는 마구간"},{no:"105",title:"사랑의 아기 예수"},{no:"103",title:"오늘 아기 예수"}], dismissal:[{no:"101",title:"글로리아 높으신 이의 탄생"}] };
 const pv = (eref,cref) => ({ entrance:{ref:eref,text:PREVIEW_TEXT}, communion:{ref:cref,text:PREVIEW_TEXT} });
+const SNAPMO = {};   // 미리보기에는 성모 신심 미사 자료 없음 (앱에서 굿뉴스에서 받음)
 const SNAP = {
   "2026-12-14": { masses:[{ day:"십자가의 성 요한 사제 학자 기념일", color:"백",
     songs:{ entrance:[{no:"95",title:"별들을 지어내신 주"}], offertory:[{no:"239",title:"거룩한 어머니"}],
@@ -194,6 +197,7 @@ const SNAP = {
 };
 
 const GN = "https://maria.catholic.or.kr";
+const BUILD = "__BUILD__";   // 안드로이드 빌드 때 버전 번호로 바뀜 (도움말 아래에 표시)
 const CK = "gn:";
 const isApp = () => !!(window.Capacitor?.Plugins?.CapacitorHttp || window.desktopHttp);   // 안드로이드 앱 또는 윈도우 앱
 function getCached(k){ try { return JSON.parse(localStorage.getItem(CK+k)); } catch(_) { return null; } }
@@ -220,27 +224,47 @@ async function fetchDay(k){
   putCached(k, rec); return rec;
 }
 
+/* 매월 첫 토요일 성모 신심 미사: 굿뉴스 '신심미사'(missatype=MO) 페이지에서 그달 것을 받음 */
+const MOK = "gnmo:";
+async function fetchMO(month){
+  const p = parseGoodnews(await getHtml(`${GN}/mi_pr/missa/missa.asp?menu=missa&gomonth=${month}&missatype=MO`), month);
+  if (!p.day) throw new Error("빈 페이지");
+  const rec = { fetched:Date.now(), mass:strip(p) };
+  try { localStorage.setItem(MOK+month, JSON.stringify(rec)); } catch(_){}
+  return rec;
+}
+function getMO(month){ try { const r = JSON.parse(localStorage.getItem(MOK+month)); if (r?.mass) return r.mass; } catch(_){} return isApp() ? null : (SNAPMO[month] || null); }
+const isFirstSat = k => wdOf(k) === 6 && +k.slice(8,10) <= 7;
+
 /* 추천 성가가 없는 순서: 입당·영성체는 입당송·영성체송 낭독으로, 봉헌·파견은 빈칸(—) */
-/* 요일별 기본: s = 성가, r = 입당송·영성체송 읽기(입당·영성체만), n = 없음. 문자열 7자리 = 일월화수목금토 */
-const WDK = "weekday-defaults";
+/* 미사별 기본: s = 성가, r = 입당송·영성체송 읽기(입당·영성체만), n = 없음.
+   문자열 9자리 = ROWS 순서 (일 새벽, 일 교중, 월, 화, 수, 목, 금, 토 새벽, 토 특전) */
+const ROWS = ["일 새벽","일 교중","월","화","수","목","금","토 새벽","토 특전"];
+const WDK = "weekday-defaults", WDK2 = "weekday-defaults-v2";
 function loadWd(){
-  const d = { entrance:"sssssss", offertory:"sssssss", communion:"sssssss", dismissal:"sssssss" };
-  try { const v = JSON.parse(localStorage.getItem(WDK)) || {}; for (const k in d) if (v[k]?.length === 7) d[k] = v[k]; } catch(_){}
+  const d = { entrance:"rssssssss", offertory:"sssssssss", communion:"rssssssss", dismissal:"sssssssss" };
+  try {
+    const v = JSON.parse(localStorage.getItem(WDK2) || "null");
+    if (v){ for (const k in d) if (v[k]?.length === 9) d[k] = v[k]; return d; }
+    const o = JSON.parse(localStorage.getItem(WDK) || "null");   // 예전 7칸(일~토) 설정을 옮겨 옴
+    if (o) for (const k in d) if (o[k]?.length === 7){ const x = o[k];
+      d[k] = (k === "entrance" || k === "communion" ? "r" : x[0]) + x[0] + x.slice(1,6) + x[6] + x[0]; }
+  } catch(_){}
   return d;
 }
-function saveWd(v){ try { localStorage.setItem(WDK, JSON.stringify(v)); } catch(_){} }
+function saveWd(v){ try { localStorage.setItem(WDK2, JSON.stringify(v)); } catch(_){} }
 const wdOf = k => { const [y,m,d] = k.split("-").map(Number); return new Date(y,m-1,d).getDay(); };
 
 /* 기본값 만들기: 요일 설정이 '없음'이면 그 순서를 건너뛰고, '읽기'이면 입당송·영성체송, '성가'이면 굿뉴스 추천 성가
    (성가로 정한 날이라도 추천 성가가 없으면 입당송·영성체송으로 표시)
    각 순서의 값: [{no,title}…] = 성가 / null = 입당송·영성체송 읽기 / "none" = 없음 */
-function normalize(p, k){
-  const s = {...p.songs}, wd = loadWd(), w = wdOf(k);
+function normalize(p, w){   // w = ROWS 번호
+  const s = {...p.songs}, wd = loadWd();
   for (const id of ["entrance","offertory","communion","dismissal"]){
     if (wd[id][w] === "n"){ s[id] = "none"; continue; }
     if ((id === "entrance" || id === "communion") && p.ant?.[id] && (wd[id][w] === "r" || !s[id]?.length)) s[id] = null;
   }
-  return { day:p.day, color:p.color, ant:p.ant||{}, songs:s };
+  return { day:p.day, color:p.color, ant:p.ant||{}, songs:s, tag:p.tag||"", row:w };
 }
 
 /* 가톨릭성가 번호 → 제목 (굿뉴스 성가 검색에서 1~528번 전체를 받아 넣은 목록, 2026-12-19. 371번은 굿뉴스에 제목이 없음)
@@ -294,12 +318,14 @@ function loadOv(k){ try { return JSON.parse(localStorage.getItem(OV+k)) || {}; }
 function saveOv(k,o){
   try {
     if (Object.keys(o).length) localStorage.setItem(OV+k, JSON.stringify(o)); else localStorage.removeItem(OV+k);
-    for (let i=localStorage.length-1;i>=0;i--){ const n=localStorage.key(i); if (n.startsWith(OV) && n < OV+k) localStorage.removeItem(n); }
+    /* 지난 날짜(오늘 기준 7일보다 오래된 것)의 수정값만 지움. 앞으로 올 날짜에 미리 고친 것은 그날까지 남음 */
+    const old = OV + keyOf(new Date(Date.now() - 7*864e5));
+    for (let i=localStorage.length-1;i>=0;i--){ const n=localStorage.key(i); if (n.startsWith(OV) && n < old) localStorage.removeItem(n); }
   } catch(_){}
 }
 
 let K, M, over = {};
-const OK = () => `${K}#${SI}`;   // 수정값은 날짜+미사별로 저장
+const OK = () => `${K}#${MASSES[SI]?.vid || SI}`;   // 수정값은 날짜+미사별로 저장
 const slot = id => (id in over) ? over[id] : M.songs[id];   // 실제로 보여 줄 값
 
 function headHTML(){
@@ -307,7 +333,7 @@ function headHTML(){
   const w = WD[new Date(y,mo-1,da).getDay()];
   const other = K !== todayKey() ? `<span class="otherday">오늘 아님</span>` : "";
   return `<div class="top"><div class="date">${y}년 ${mo}월 ${da}일 ${w}요일${other}</div>
-    <div class="day">${esc(M.day)}${M.feast?`<br><b>${esc(M.feast)}</b>`:""}</div></div>`;
+    <div class="day">${esc(M.day)}${M.tag?`<br><b>${esc(M.tag)}</b>`:""}</div></div>`;
 }
 
 function summary(){
@@ -322,7 +348,7 @@ function summary(){
     return `<div class="row" data-id="${id}"><div class="lab">${song}</div><div class="lns">${lines}</div></div>`;
   }).join("");
   const fr = ORDER.map(([id]) => { const L=slot(id); return L==="none"?0.6:L===null?1:Math.max(1,L.length); });
-  return `<section class="pg">${headHTML()}<button id="help" aria-label="도움말">? 도움말</button><div class="rows" style="grid-template-rows:${fr.map(f=>`minmax(0,${f}fr)`).join(" ")};--lh:${(68/fr.reduce((a,b)=>a+b,0)).toFixed(2)}vh">${rows}</div></section>`;
+  return `<section class="pg">${headHTML()}<button id="help" aria-label="도움말">? 도움말</button>${window.desktopHttp?.quit ? `<button id="quit" aria-label="앱 종료">✕ 종료</button>` : ""}<div class="rows" style="grid-template-rows:${fr.map(f=>`minmax(0,${f}fr)`).join(" ")};--lh:${(68/fr.reduce((a,b)=>a+b,0)).toFixed(2)}vh">${rows}</div></section>`;
 }
 
 function single([id,song,read]){
@@ -372,12 +398,48 @@ function setStatus(){
   document.getElementById("tag").textContent = (status ? status + " · " : "") + "길게 누르면 수정 · 날짜를 길게 누르면 설정"
     + (MASSES.length > 1 ? ` (미사 ${SI+1}/${MASSES.length})` : "");
 }
-/* 미사 선택: 날짜별로 탭에 기억 (기본은 첫째 미사) */
-const SEL = "mass-sel:";
-function loadSel(k){ try { return +localStorage.getItem(SEL+k) || 0; } catch(_) { return 0; } }
-function saveSel(k,i){ try { localStorage.setItem(SEL+k, i); for (let j=localStorage.length-1;j>=0;j--){ const n=localStorage.key(j); if (n.startsWith(SEL) && n < SEL+keyOf(new Date(Date.now()-7*864e5))) localStorage.removeItem(n); } } catch(_){} }
+/* 미사 선택: 해설자가 고른 미사는 날짜별로 기억. 고르지 않았으면 시각으로 자동 선택 */
+const SEL = "mass-sel2:";
+function loadSel(k){ try { return localStorage.getItem(SEL+k); } catch(_) { return null; } }
+function saveSel(k,vid){ try { localStorage.setItem(SEL+k, vid); for (let j=localStorage.length-1;j>=0;j--){ const n=localStorage.key(j); if (n.startsWith(SEL) && n < SEL+keyOf(new Date(Date.now()-7*864e5))) localStorage.removeItem(n); } } catch(_){} }
 let MASSES = [], SI = 0;
 function getRec(k){ const c = getCached(k); return c?.masses?.length ? c : (isApp() ? null : SNAP[k] || null); }   // 앱에서는 미리보기 자료를 쓰지 않음
+
+/* 그날 고를 수 있는 미사 목록
+   토: [첫 토요일이면 성모 신심 미사] + 그날 전례(새벽) + 특전 미사(다음 날 주일 전례)
+   일: 새벽 미사 + 교중 미사 (둘 다 주일 전례, 기본값은 설정 표의 '일 새벽'/'일 교중' 행)
+   평일: 굿뉴스에 올라온 미사 그대로 (성탄처럼 여러 대면 여러 개) */
+function massesFor(k){
+  const rec = getRec(k); if (!rec) return [];
+  const w = wdOf(k), L = [];
+  if (w === 6){
+    const mo = isFirstSat(k) ? getMO(k.slice(0,7)) : null;
+    if (mo) L.push({...mo, row:7, tag:"토 새벽 · 첫 토요일 성모 신심 미사", vid:"sat-mary"});
+    rec.masses.forEach((m,i) => L.push({...m, row:7, tag:i ? "" : "토 새벽", vid:"sat-"+i}));
+    const sun = getRec(shiftKey(k,1));
+    if (sun) L.push({...sun.masses[0], row:8, tag:"토 저녁 · 특전 미사", vid:"sat-eve"});
+    return L;
+  }
+  if (w === 0){
+    const m0 = rec.masses[0];
+    L.push({...m0, row:0, tag:"새벽 미사", vid:"sun-dawn"}, {...m0, row:1, tag:"교중 미사", vid:"sun-main"});
+    rec.masses.slice(1).forEach((m,i) => L.push({...m, row:1, tag:"", vid:"sun-"+(i+1)}));
+    return L;
+  }
+  return rec.masses.map((m,i) => ({...m, row:w+1, tag:"", vid:"d-"+i}));
+}
+/* 자동 선택: 토 12시 전 = 새벽, 12시부터 = 특전 / 일 8시 전 = 새벽, 8시부터 = 교중.
+   한 번 정하면 앱을 켜 둔 동안은 바꾸지 않음 (미사 도중 화면이 바뀌지 않도록) */
+const autoPick = {};
+function autoIndex(L, k){
+  if (autoPick[k] != null){ const i = L.findIndex(m => m.vid === autoPick[k]); if (i >= 0) return i; }
+  const w = wdOf(k), h = new Date().getHours();
+  let i = 0;
+  if (w === 6 && h >= 12){ const e = L.findIndex(m => m.vid === "sat-eve"); if (e >= 0) i = e; }
+  if (w === 0 && h >= 8) i = 1;
+  if (L[i]) autoPick[k] = L[i].vid;
+  return i;
+}
 
 let tried = null;   // 저장되지 않은 날짜는 앱에서 그때 굿뉴스에서 받아 옴 (같은 날짜는 한 번만 시도)
 document.getElementById("empty").addEventListener("click", e => {
@@ -387,10 +449,11 @@ document.getElementById("empty").addEventListener("click", e => {
 });
 function build(){
   K = pickDate();
-  const rec = getRec(K);
-  MASSES = rec ? rec.masses : [];
-  SI = Math.min(loadSel(K), Math.max(0, MASSES.length-1));
-  M = MASSES.length ? normalize(MASSES[SI], K) : null;
+  MASSES = massesFor(K);
+  const sv = loadSel(K), si = MASSES.findIndex(m => m.vid === sv);
+  SI = si >= 0 ? si : autoIndex(MASSES, K);
+  M = MASSES.length ? normalize(MASSES[SI], MASSES[SI].row) : null;
+  fetchExtras(K);
   const c = getCached(K)?.masses ? getCached(K) : null;
   status = c ? `굿뉴스 ${new Date(c.fetched).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})} 받음`
              : SNAP[K] ? "미리보기 자료" : "";
@@ -412,11 +475,20 @@ function build(){
   cur = 0; render();
 }
 
-/* 앱에서만: 오늘은 매번, 이후 13일치는 12시간 지난 것만 다시 받아 둠 */
+const triedX = new Set();
+function fetchExtras(k){
+  if (!isApp() || wdOf(k) !== 6) return;
+  const jobs = [];
+  const nk = shiftKey(k,1); if (!getCached(nk) && !triedX.has(nk)){ triedX.add(nk); jobs.push(fetchDay(nk).then(rememberTitles)); }
+  const mo = k.slice(0,7); if (isFirstSat(k) && !getMO(mo) && !triedX.has(mo)){ triedX.add(mo); jobs.push(fetchMO(mo)); }
+  if (jobs.length) Promise.allSettled(jobs).then(() => { if (pickDate() === k && !ed.classList.contains("on")){ const keep = cur; build(); show(keep); } });
+}
+
+/* 앱에서만: 오늘은 매번, 이후 14일치는 12시간 지난 것만 다시 받아 둠 (+ 그 안의 첫 토요일 성모 신심 미사) */
 async function refresh(){
   if (!isApp()) return;
   const t = new Date();
-  for (let i = 0; i < 14; i++){
+  for (let i = 0; i < 15; i++){
     const k = keyOf(new Date(t.getFullYear(), t.getMonth(), t.getDate()+i));
     const c = getCached(k);
     if (i > 0 && c && Date.now() - c.fetched < 12*3600e3) continue;
@@ -427,6 +499,14 @@ async function refresh(){
       if (i === 0){ status = getCached(K) ? "인터넷 연결 안 됨 · 저장된 자료 사용" : "인터넷 연결 안 됨"; setStatus(); }
       break;
     }
+  }
+  for (let i = 0; i < 15; i++){
+    const k = keyOf(new Date(t.getFullYear(), t.getMonth(), t.getDate()+i));
+    if (!isFirstSat(k)) continue;
+    const mo = k.slice(0,7);
+    let c = null; try { c = JSON.parse(localStorage.getItem(MOK+mo)); } catch(_){}
+    if (c && Date.now() - c.fetched < 24*3600e3) continue;
+    try { await fetchMO(mo); if (K === k && !ed.classList.contains("on")){ const keep = cur; build(); show(keep); } } catch(_){}
   }
   try { for (let i = localStorage.length-1; i >= 0; i--){ const n = localStorage.key(i); if (n.startsWith(CK) && n < CK+keyOf(new Date(t.getFullYear(),t.getMonth(),t.getDate()-7))) localStorage.removeItem(n); } } catch(_){}
 }
@@ -447,32 +527,33 @@ function openHelp(){
   card.innerHTML = `<h2>도움말</h2><div class="help">
     <p><b>넘기기</b> — 화면을 왼쪽으로 밀거나 오른쪽을 누르면 다음, 반대로 하면 이전입니다.</p>
     <p><b>순서</b> — 종합 → 입당 → 봉헌 → 영성체 → 파견. 각 화면 사이에는 검정 화면이 있고, 검정 화면 아래 구석에 앞뒤 화면 이름이 흐리게 보입니다.</p>
-    <p><b>성가 바꾸기</b> — 바꿀 화면(또는 첫 화면의 그 줄)을 길게 누르세요. 번호만 넣으면 제목은 자동으로 채워집니다. 고친 내용은 오늘 하루만 적용됩니다.</p>
+    <p><b>성가 바꾸기</b> — 바꿀 화면(또는 첫 화면의 그 줄)을 길게 누르거나 두 번 누르세요. 번호만 넣으면 제목은 자동으로 채워집니다. 고친 내용은 오늘 하루만 적용됩니다.</p>
     <p><b>성가 / 입당송 / 없음</b> — 수정 창 위쪽 버튼으로 바꿉니다. '없음'은 그 순서를 건너뜁니다.</p>
-    <p><b>설정</b> — 첫 화면의 날짜를 길게 누르면 다른 날짜 보기, 요일별 기본(성가·입당송·없음), 미사 선택(성탄 등), 굿뉴스에서 다시 받기가 있습니다.</p>
-    <p><b>다른 날짜</b> — 설정에서 하루 전·하루 뒤로 옮기거나 날짜를 고릅니다. 오늘이 아닌 날은 날짜 옆에 '오늘 아님'이 표시되고, 앱을 다시 켜면 오늘로 돌아옵니다.</p>
+    <p><b>설정</b> — 첫 화면의 날짜를 길게 누르거나 두 번 누르면 다른 날짜 보기, 미사 선택, 미사별 기본(성가·입당송·없음), 굿뉴스에서 다시 받기가 있습니다.</p>
+    <p><b>토·일요일</b> — 토요일은 새벽(첫 토요일은 성모 신심 미사)과 저녁 특전 미사, 일요일은 새벽 미사와 교중 미사 중에서 고릅니다. 고르지 않으면 시각에 맞춰 자동으로 나옵니다(토 12시, 일 8시 기준).</p>
+    <p><b>다른 날짜</b> — 설정에서 하루 전·하루 뒤로 옮기거나 날짜를 고릅니다. 오늘이 아닌 날은 날짜 옆에 '오늘 아님'이 표시되고, 앱을 다시 켜면 오늘로 돌아옵니다. 앞으로 올 날짜의 성가를 미리 고쳐 두면 그날 그대로 나옵니다.</p>
     <p><b>자료</b> — 굿뉴스 추천 성가를 자동으로 받아 2주치를 저장해 둡니다. 인터넷이 끊겨도 저장된 자료로 나옵니다. 받은 시각은 첫 화면 오른쪽 아래에 있습니다.</p>
     <p><b>이상할 때</b> — 앱을 껐다 켜거나, 설정에서 '굿뉴스에서 다시 받기'를 누르세요.</p>
-  </div><div class="bar"><span class="sp"></span><button data-a="cancel" class="save">닫기</button></div>`;
+  </div><div class="bar"><span class="note">${BUILD.startsWith("__") ? (window.desktopHttp ? "윈도우용" : "") : "안드로이드 버전 " + BUILD}</span><span class="sp"></span><button data-a="cancel" class="save">닫기</button></div>`;
   ed.classList.add("on");
 }
 function closeEd(){ ed.classList.remove("on"); edId = null; setMode = false; }
 let setMode = false;
 function openSet(){
   setMode = true; edId = null;
-  const wd = loadWd(), today = wdOf(K);
-  const list = MASSES.map((m,i)=>`<button data-a="pick" data-i="${i}" class="${i===SI?"on":""}">${esc(m.day)}</button>`).join("");
+  const wd = loadWd(), today = M ? M.row : -1;
+  const list = MASSES.map((m,i)=>`<button data-a="pick" data-i="${i}" class="${i===SI?"on":""}">${m.tag ? `<b>${esc(m.tag)}</b> — ` : ""}${esc(m.day)}</button>`).join("");
   const LBL = { s:"성가", r:{entrance:"입당송",communion:"영성체송"}, n:"없음" };
   const tog = (part,d) => { const v = wd[part][d]; const t = v==="r" ? LBL.r[part] : LBL[v];
     return `<button data-a="wd" data-p="${part}" data-d="${d}" class="${v==="r"?"rd":v==="n"?"no":""}">${t}</button>`; };
-  const rows = WD.map((n,d)=>`<div class="wdr${d===today?" now":""}"><b>${n}${d===today?(K===todayKey()?" (오늘)":" (이 날)"):""}</b>${ORDER.map(([id])=>tog(id,d)).join("")}</div>`).join("");
+  const rows = ROWS.map((n,d)=>`<div class="wdr${d===today?" now":""}"><b>${n}${d===today?" ◀":""}</b>${ORDER.map(([id])=>tog(id,d)).join("")}</div>`).join("");
   card.innerHTML = `<h2>설정</h2>
     <div class="note">날짜 보기 — 다른 날짜의 성가를 미리 볼 수 있습니다. 앱을 다시 켜면 오늘로 돌아옵니다.</div>
     <div class="datebar"><button data-a="day" data-n="-1">◀ 하루 전</button><button data-a="day" data-n="0">오늘</button><button data-a="day" data-n="1">하루 뒤 ▶</button>
       <input type="date" id="dpick" value="${K}" aria-label="날짜 고르기"></div>
-    ${MASSES.length > 1 ? `<div class="note">오늘의 미사 선택 — 미사마다 성가·입당송이 다르고, 고친 내용도 미사별로 저장됩니다.</div><div class="pick">${list}</div>` : ""}
-    <div class="note">요일별 기본 — 누를 때마다 바뀝니다. 입당·영성체: 성가 → 입당송/영성체송 → 없음, 봉헌·파견: 성가 ↔ 없음. '없음'인 순서는 화면을 건너뜁니다. 굿뉴스 추천 성가가 없는 날은 성가로 정해도 입당송·영성체송이 나옵니다.</div>
-    <div class="wdt"><div class="wdr hd"><b>요일</b><span>입당</span><span>봉헌</span><span>영성체</span><span>파견</span></div>${rows}</div>
+    ${MASSES.length > 1 ? `<div class="note">미사 선택 — 고르지 않으면 토요일은 12시 전 새벽·12시부터 특전, 일요일은 8시 전 새벽·8시부터 교중 미사가 나옵니다. 고친 내용은 미사별로 따로 저장됩니다.</div><div class="pick">${list}</div>` : ""}
+    <div class="note">미사별 기본 — 누를 때마다 바뀝니다. 입당·영성체: 성가 → 입당송/영성체송 → 없음, 봉헌·파견: 성가 ↔ 없음. '없음'인 순서는 화면을 건너뜁니다. 굿뉴스 추천 성가가 없는 날은 성가로 정해도 입당송·영성체송이 나옵니다.</div>
+    <div class="wdt"><div class="wdr hd"><b>미사</b><span>입당</span><span>봉헌</span><span>영성체</span><span>파견</span></div>${rows}</div>
     <div class="bar">${isApp()?`<button data-a="reload">굿뉴스에서 다시 받기</button>`:""}<span class="sp"></span><button data-a="close-set" class="save">닫기</button></div>`;
   ed.classList.add("on");
 }
@@ -528,12 +609,13 @@ card.addEventListener("click", e => {
   if (a === "add" && draft.length < MAXS){ draft.push({no:"",title:""}); drawEd(); card.querySelectorAll("input.no")[draft.length-1].focus(); }
   if (a === "del"){ draft.splice(+b.dataset.i,1); drawEd(); }
   if (a === "cancel") closeEd();
+  if (a === "quit"){ window.desktopHttp?.quit?.(); return; }
   if (a === "close-set"){ closeEd(); const keep = cur; build(); show(keep); return; }
   if (a === "wd"){ const wd = loadWd(), p = b.dataset.p, d = +b.dataset.d;
     const cyc = (p === "entrance" || p === "communion") ? {s:"r", r:"n", n:"s"} : {s:"n", n:"s", r:"s"};
-    wd[p] = wd[p].slice(0,d) + cyc[wd[p][d]] + wd[p].slice(d+1); saveWd(wd); openSet(); return; }
+    wd[p] = wd[p].slice(0,d) + cyc[wd[p][d]] + wd[p].slice(d+1); saveWd(wd); const keep = cur; build(); show(keep); openSet(); return; }
   if (a === "day"){ const n = +b.dataset.n; goDate(n === 0 ? todayKey() : shiftKey(K, n)); return; }
-  if (a === "pick"){ SI = +b.dataset.i; saveSel(K, SI); closeEd(); build(); return; }
+  if (a === "pick"){ saveSel(K, MASSES[+b.dataset.i].vid); closeEd(); build(); return; }
   if (a === "reload"){ b.textContent = "받는 중…"; b.disabled = true;
     fetchDay(K).then(r => { rememberTitles(r); closeEd(); build(); }).catch(() => { b.textContent = "인터넷 연결을 확인해 주세요"; }); return; }
   if (a === "reset"){ delete over[edId]; saveOv(OK(),over); closeEd(); render(); }
@@ -551,14 +633,23 @@ function clearHold(){ clearTimeout(timer); timer = null; holdRow?.classList.remo
 
 /* 밀어서 넘기기: 화면이 손가락을 따라 움직이고, 화면 폭의 15% 이상 밀거나 빠르게 튕기면 넘어감.
    거의 움직이지 않고 떼면 '누르기'로 보고 왼쪽/오른쪽 절반에 따라 이전/다음 */
-let st = 0, dragging = false;
-document.addEventListener("click", e => { if (e.target.closest?.("#help")) openHelp(); });
+let st = 0, dragging = false, lastTap = null, tapTarget = null;
+document.addEventListener("click", e => {
+  if (e.target.closest?.("#help")) openHelp();
+  if (e.target.closest?.("#quit")){
+    setMode = true; edId = null;
+    card.innerHTML = `<h2>앱을 끌까요?</h2><div class="note">다시 쓰려면 바탕화면의 실행 파일을 다시 여세요.</div>
+      <div class="bar"><span class="sp"></span><button data-a="cancel">취소</button><button data-a="quit" class="save">종료</button></div>`;
+    ed.classList.add("on");
+  }
+});
 addEventListener("pointerdown", e => {
   if (ed.classList.contains("on") || !total) return;
-  if (e.target.closest?.("#help")) { sx = null; return; }
+  if (e.target.closest?.("#help") || e.target.closest?.("#quit")) { sx = null; return; }
   sx = e.clientX; sy = e.clientY; st = Date.now(); longed = false; dragging = false;
   const row = cur === 0 ? (e.target.closest?.(".row") || e.target.closest?.(".top"))
             : cur % 2 === 0 ? document.querySelectorAll(".pg")[cur].querySelector(".one") : null;
+  tapTarget = (row && M) ? row : null;
   if (row && M){
     holdRow = row; row.classList.add("hold");
     timer = setTimeout(() => { longed = true; sx = null; const id = row.dataset.id; clearHold(); id ? openEd(id) : openSet(); }, 600);
@@ -581,10 +672,21 @@ addEventListener("pointerup", e => {
   if (longed || ed.classList.contains("on")) { longed = false; return; }
   try { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(()=>{}); } catch(_){}
   if (dragging){
-    dragging = false;
+    dragging = false; lastTap = null;
     const go = Math.abs(dx) > innerWidth*0.15 || (Math.abs(dx) > 40 && dt < 300);
     show(go ? cur + (dx < 0 ? 1 : -1) : cur);
-  } else show(cur + (e.clientX > innerWidth/2 ? 1 : -1));
+  } else {
+    /* 두 번 누르기 = 길게 누르기: 첫 번째 누름에서 넘어간 화면을 되돌리고 수정·설정 창을 엶 */
+    const now = Date.now();
+    if (lastTap && now - lastTap.t < 380 && Math.hypot(e.clientX-lastTap.x, e.clientY-lastTap.y) < 50){
+      const tp = lastTap; lastTap = null;
+      deck.style.transition = "none"; show(tp.page); void deck.offsetWidth; deck.style.transition = "";
+      if (tp.target){ const id = tp.target.dataset?.id; id ? openEd(id) : openSet(); }
+      return;
+    }
+    lastTap = { t:now, x:e.clientX, y:e.clientY, page:cur, target:tapTarget };
+    show(cur + (e.clientX > innerWidth/2 ? 1 : -1));
+  }
 });
 addEventListener("pointercancel", () => { sx = null; clearHold(); if (dragging){ dragging = false; deck.style.transition = ""; show(cur); } });
 addEventListener("contextmenu", e => e.preventDefault());

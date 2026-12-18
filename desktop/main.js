@@ -14,6 +14,8 @@ ipcMain.handle("http-get", async (_e, url) => {
   return await r.text();
 });
 
+ipcMain.on("quit", () => app.quit());   // 화면의 '종료' 버튼
+
 let win = null;
 app.whenReady().then(() => {
   powerSaveBlocker.start("prevent-display-sleep");   // 미사 중 화면 꺼짐 방지

@@ -43,6 +43,9 @@ JAVA
 #    + 빌드할 때마다 버전 번호를 올림 (GitHub 실행 번호 사용)
 GR=android/app/build.gradle
 sed -i "s/versionCode 1$/versionCode ${GITHUB_RUN_NUMBER:-1}/" "$GR"
+sed -i "s/versionName \"1.0\"/versionName \"1.0.${GITHUB_RUN_NUMBER:-1}\"/" "$GR"
+# 앱 도움말 창에 버전 번호 표시 (탭에 어느 버전이 깔렸는지 확인용)
+sed -i "s/const BUILD = \"__BUILD__\"/const BUILD = \"1.0.${GITHUB_RUN_NUMBER:-1}\"/" www/index.html
 cat >> "$GR" <<'GRADLE'
 
 android {
