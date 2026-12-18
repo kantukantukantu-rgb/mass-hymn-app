@@ -1,0 +1,42 @@
+name: 윈도우 앱 만들기
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 화면 파일 넣기 (안드로이드와 같은 index.html)
+        shell: bash
+        run: |
+          mkdir -p desktop/app
+          cp www/index.html desktop/app/index.html
+
+      - name: 윈도우 실행 파일 만들기
+        working-directory: desktop
+        shell: bash
+        run: |
+          npm install --no-audit --no-fund
+          npx electron-builder --win portable --publish never
+
+      - name: 받을 수 있게 올리기 (Releases)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete win -y --cleanup-tag || true
+          gh release create win desktop/dist/bitgaram-liturgy.exe --title "빛가람 전례 윈도우용 최신" --notes "빌드 시각(한국): $(date -u -d '+9 hours' '+%Y-%m-%d %H:%M')"
