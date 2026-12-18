@@ -32,6 +32,9 @@ body{touch-action:none}#ed{touch-action:auto}
 .ln .num{font-size:min(5vw,calc(var(--lh)*.72));line-height:1.1}
 .ln .ttl{font-size:min(3.4vw,calc(var(--lh)*.5))}
 .ln .ttl.read{font-size:min(2.6vw,calc(var(--lh)*.42))}
+.ant{display:grid;gap:.4vh;align-content:center;min-height:0;overflow:hidden}
+.atext{font-size:min(2.5vw,calc(var(--lh)*.34));line-height:1.45;font-weight:500;word-break:keep-all}
+.aref{font-size:min(1.6vw,calc(var(--lh)*.24));color:var(--dim)}
 .row .lab{font-size:min(2.8vw,calc(var(--lh)*.5))}
 .multi{display:grid;gap:4vh;width:min(84vw,1500px)}
 .mrow{display:grid;grid-template-columns:auto 1fr;gap:4vw;align-items:baseline;text-align:left;border-bottom:1px solid var(--line);padding-bottom:2vh}
@@ -341,13 +344,16 @@ function summary(){
     const L = slot(id);
     if (L === "none")
       return `<div class="row off" data-id="${id}"><div class="lab">${song}</div><div class="lns n1"><div class="ln"><div class="num"></div><div class="ttl read">없음</div></div></div></div>`;
-    if (L === null)
-      return `<div class="row" data-id="${id}"><div class="lab">${read}</div><div class="lns n1"><div class="ln"><div class="num">—</div><div class="ttl read">${read}을 함께 읽습니다</div></div></div></div>`;
+    if (L === null){   // 입당송·영성체송: 첫 화면에도 본문과 출처를 그대로 보여 줌
+      const a = M.ant?.[id] || {};
+      return `<div class="row rd" data-id="${id}"><div class="lab">${read}</div><div class="ant"><div class="atext serif">${esc(a.text || `${read}을 함께 읽습니다`)}</div>${a.ref ? `<div class="aref">${esc(a.ref)}</div>` : ""}</div></div>`;
+    }
     const lines = L.length ? L.map(x=>`<div class="ln"><div class="num">${esc(x.no)}<small>번</small></div><div class="ttl">${esc(x.title)}</div></div>`).join("")
                            : `<div class="ln"><div class="num">—</div><div class="ttl"></div></div>`;
     return `<div class="row" data-id="${id}"><div class="lab">${song}</div><div class="lns">${lines}</div></div>`;
   }).join("");
-  const fr = ORDER.map(([id]) => { const L=slot(id); return L==="none"?0.6:L===null?1:Math.max(1,L.length); });
+  const antW = id => { const t = M.ant?.[id]?.text || ""; return Math.min(3, Math.max(1.2, Math.ceil(t.length/40)*0.8 + 0.5)); };
+  const fr = ORDER.map(([id]) => { const L=slot(id); return L==="none"?0.6:L===null?antW(id):Math.max(1,L.length); });
   return `<section class="pg">${headHTML()}<button id="help" aria-label="도움말">? 도움말</button>${window.desktopHttp?.quit ? `<button id="quit" aria-label="앱 종료">✕ 종료</button>` : ""}<div class="rows" style="grid-template-rows:${fr.map(f=>`minmax(0,${f}fr)`).join(" ")};--lh:${(68/fr.reduce((a,b)=>a+b,0)).toFixed(2)}vh">${rows}</div></section>`;
 }
 
