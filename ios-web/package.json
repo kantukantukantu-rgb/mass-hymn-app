@@ -1,0 +1,7 @@
+{
+  "name": "bitgaram-liturgy-ios-web",
+  "private": true,
+  "type": "module",
+  "description": "아이폰용 웹 버전: 굿뉴스 페이지를 받아 두고, www/index.html 사본에 아이폰용 부분을 덧붙여 GitHub Pages로 배포",
+  "dependencies": { "linkedom": "0.18.12" }
+}
